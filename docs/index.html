@@ -143,7 +143,7 @@ dialog.wide{width:min(1120px,calc(100vw - 24px))}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.2-sales-dm-20261229';
+const BUILD='v1.2.3-sales-dm-20261229';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
 const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement'};
@@ -873,6 +873,78 @@ Object.assign(A,{
   form('Lingkup pekerjaan · '+o.No_SO,lingkupForm(d,d.otomatis?'SO/WO ini belum punya isian lingkup, jadi ditampilkan draf otomatis dari data yang ada.':''),
    (v,f)=>save('simpanLingkupSo',Object.assign({id},lingkupVals(v,f)),'Lingkup pekerjaan disimpan.',dlgCtx.rid),'Simpan lingkup',{wide:true});}
 });
+
+
+
+/* ---------- Tanda tangan elektronik sederhana (v1.2.3) ---------- */
+(()=>{
+(()=>{const st=document.createElement('style');st.textContent='@media(max-width:560px){header.top{flex-wrap:wrap;row-gap:6px;padding:6px 10px}header.top .who{flex:1 1 90px}header.top .btn.sm{padding:6px 8px}#ttdNote .btn{margin-top:4px}}';document.head.appendChild(st);})();
+const boleh=()=>S&&S.user&&['SALES','SPV_TEKNIS'].includes(S.user.role);
+let info=null,asked=false,cv=null,ctx=null,dirty=false,drawing=false,last=null;
+async function muat(){try{info=await api('ttdInfo');}catch(x){info=null;}pasang();}
+function pasang(){
+ const hdr=document.querySelector('header.top');if(!hdr)return;
+ let b=$('ttdBtn');
+ if(!boleh()){if(b)b.remove();const n=$('ttdNote');if(n)n.remove();return;}
+ if(!b){b=document.createElement('button');b.id='ttdBtn';b.className='btn sm';b.type='button';b.dataset.a='ttd';b.textContent='Tanda tangan';hdr.insertBefore(b,$('refreshBtn'));}
+ const belum=info&&info.boleh&&!info.ada;
+ b.textContent=belum?'Tanda tangan •':'Tanda tangan';
+ let n=$('ttdNote');
+ if(belum){
+  if(!n){n=document.createElement('div');n.id='ttdNote';n.className='note w';n.style.cssText='margin:0;border-radius:0';hdr.insertAdjacentElement('afterend',n);}
+  n.innerHTML='Tanda tangan Anda belum diatur, sehingga PDF SO/WO belum memuat gambar tanda tangan. <button type="button" class="btn sm" data-a="ttd">Atur sekarang</button>';
+ }else if(n)n.remove();
+}
+const baseRender=render;
+render=function(){baseRender();pasang();if(boleh()&&!asked){asked=true;muat();}};
+const baseLogout=logout;
+logout=function(m){info=null;asked=false;baseLogout(m);};
+function pos(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];}
+function mulai(e){if(!cv)return;e.preventDefault();drawing=true;last=pos(e);try{cv.setPointerCapture(e.pointerId);}catch(x){}
+ ctx.fillStyle='#10284a';ctx.beginPath();ctx.arc(last[0],last[1],1.6,0,Math.PI*2);ctx.fill();dirty=true;}
+function gerak(e){if(!drawing)return;e.preventDefault();const p=pos(e);ctx.strokeStyle='#10284a';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();last=p;dirty=true;}
+function selesai(){drawing=false;}
+function pasangKanvas(){
+ cv=$('ttdCv');if(!cv)return;ctx=cv.getContext('2d');dirty=false;
+ cv.style.touchAction='none';
+ cv.addEventListener('pointerdown',mulai);cv.addEventListener('pointermove',gerak);
+ cv.addEventListener('pointerup',selesai);cv.addEventListener('pointercancel',selesai);cv.addEventListener('pointerleave',selesai);
+}
+/* Perkecil dan jadikan latar putih/terang transparan agar PNG tetap kecil. */
+function olah(src){
+ const W=480,H=180,t=document.createElement('canvas');
+ const k=Math.min(W/src.width,H/src.height,1);
+ t.width=Math.max(1,Math.round(src.width*k));t.height=Math.max(1,Math.round(src.height*k));
+ const c=t.getContext('2d');c.drawImage(src,0,0,t.width,t.height);
+ const im=c.getImageData(0,0,t.width,t.height),d=im.data;
+ for(let i=0;i<d.length;i+=4){const l=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(l>225)d[i+3]=0;else if(l>190)d[i+3]=Math.round(d[i+3]*(225-l)/35);}
+ c.putImageData(im,0,0);
+ return t.toDataURL('image/png').split(',')[1];
+}
+function dariBerkas(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im);};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Gambar tidak dapat dibaca. Gunakan PNG atau JPG.'));};im.src=u;});}
+Object.assign(A,{
+ ttd:async()=>{
+  if(!boleh())return;
+  let cur={ada:false,data:''};try{cur=await api('ttdGet');}catch(x){}
+  openDlg('Tanda tangan saya','<p class="mute mb">Gambar tanda tangan dengan jari atau mouse, atau unggah gambar tanda tangan (PNG/JPG). Tanda tangan ini hanya dapat diatur dan diganti oleh Anda sendiri, dan dicetak pada PDF SO/WO bila Anda melakukan tindakannya.</p>'
+   +(cur.ada&&cur.data?'<div class="lbl">Tanda tangan saat ini</div><div class="mb" style="border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff"><img id="ttdCur" alt="Tanda tangan saat ini" src="'+cur.data+'" style="max-height:90px;max-width:100%"></div>':'<p class="note w mb">Tanda tangan belum diatur.</p>')
+   +'<div class="lbl">Gambar di kotak ini</div><canvas id="ttdCv" width="640" height="240" style="width:100%;height:auto;aspect-ratio:8/3;border:1px dashed #94a3b8;border-radius:8px;background:#fff;touch-action:none"></canvas>'
+   +'<div class="row mt"><button type="button" class="btn sm" data-a="ttdhapus">Hapus gambar</button><label class="btn sm" style="cursor:pointer">Unggah gambar<input id="ttdFile" type="file" accept="image/png,image/jpeg" hidden></label></div>'
+   +'<div class="row mt"><button type="button" class="btn pri" data-a="ttdsimpan">Simpan tanda tangan</button></div>');
+  pasangKanvas();
+  const fi=$('ttdFile');
+  fi.addEventListener('change',async()=>{const f=fi.files&&fi.files[0];if(!f)return;try{const im=await dariBerkas(f);ctx.clearRect(0,0,cv.width,cv.height);const k=Math.min(cv.width/im.width,cv.height/im.height);const w=im.width*k,h=im.height*k;ctx.drawImage(im,(cv.width-w)/2,(cv.height-h)/2,w,h);dirty=true;}catch(x){toast(x.message,true);}fi.value='';});
+ },
+ ttdhapus:()=>{if(cv){ctx.clearRect(0,0,cv.width,cv.height);dirty=false;}},
+ ttdsimpan:async()=>{
+  if(!cv||!dirty){toast('Gambar tanda tangan dulu atau unggah gambar.',true);return;}
+  const data=olah(cv);
+  if(data.length>180000){toast('Gambar terlalu besar. Gunakan gambar yang lebih sederhana.',true);return;}
+  await api('ttdSave',{data});
+  info={boleh:true,ada:true};closeDlg();pasang();toast('Tanda tangan disimpan.');
+ }
+});
+})();
 
 </script>
 </body>
