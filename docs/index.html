@@ -143,14 +143,15 @@ dialog.wide{width:min(1120px,calc(100vw - 24px))}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.3-sales-dm-20261229';
+const BUILD='v1.2.4-sales-dm-20261229';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
-const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement'};
+const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement',FINANCE_PROCUREMENT:'Finance & Procurement'};
 const MENU={SALES:[['today','Hari Ini','◉'],['cards','Customer','▤'],['log','Log Harian','✎'],['so','Riwayat SO/WO','✔']],
 DM:[['quick','Lead Cepat','✚'],['leads','Daftar Lead','☰'],['deals','Pantau Deal','◎'],['log','Log Harian DM','✎']],
 FINANCE:[['queue','Antrean HPP','◷'],['checked','SPH Diperiksa','✔'],['dp','DP Pembelian','◈'],['master','Master HPP','▦']],
 PROCUREMENT:[['beli','Pembelian','▣']],
+FINANCE_PROCUREMENT:[['so','Riwayat SO/WO','✔'],['beli','Pembelian','▣'],['queue','Antrean HPP','◷'],['checked','SPH Diperiksa','✔'],['dp','DP Pembelian','◈'],['master','Master HPP','▦']],
 MANAJER:[['summary','Ringkasan','◉'],['cards','Semua Customer','▤'],['approve','Persetujuan','⚑'],['beli','Pembelian','▣'],['team','Log Harian Tim','✎'],['settings','Pengaturan','⚙']],
 SPV_TEKNIS:[['rab','Antrean ACC RAB','⚑']]};
 let S=null,sess=null,view={page:'',card:''},F={},busy=false,filesCache={},seqLoad=0;
@@ -165,6 +166,7 @@ const addD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().sli
 const pn=k=>((S.produk||[]).find(p=>p.kode===k)||{}).nama||k;
 const sn=k=>((S.sumber||[]).find(p=>p.kode===k)||{}).nama||k;
 const isM=()=>S.user.role==='MANAJER';
+const isFP=()=>S.user.role==='FINANCE_PROCUREMENT';
 const COL={'Lead':'b-b','Follow up':'b-b','Survei':'b-p','SPH':'b-o','SO/WO':'b-g','Deal':'b-g','Hot':'b-r','Warm':'b-a','Lost':'','Penawaran':'b-p','Cold':'b-b','Dalam pemeriksaan':'b-a','Perlu revisi':'b-o','Revisi klien':'b-o','Ditolak':'b-r','Siap kirim':'b-g','Terkirim':'b-b','Disetujui klien':'b-g','SO dibuat':'b-g','Aman':'b-g','Disetujui':'b-g','Menunggu':'b-a','Antre':'b-a','Revisi':'b-o','Selesai':'b-g','Draf':'b-a','Isi':'b-g','Tidak isi':'b-r','Belum':'b-a','Menunggu DP':'b-a','Siap dibeli':'b-b','Dipesan':'b-o','Dikirim':'b-p','Barang datang':'b-g'};
 const badge=(t,c)=>`<span class="badge ${c||COL[t]||''}">${e(t)}</span>`;
 const btn=(a,label,arg='',cls='')=>`<button type="button" class="btn ${cls}" data-a="${a}" data-v="${e(arg)}">${label}</button>`;
@@ -306,10 +308,10 @@ function sphBody(s,fin){
  return kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Termin',s.termin],['Jenis',s.Jenis_SPH==='Standar'?'Paket standar':'Proyek khusus'],['Paket',paketT(s)],['Diajukan',wkt(s.Diajukan)],['Dikirim',s.Dikirim?wkt(s.Dikirim)+' via '+s.Dikirim_Via:''],...(fin?finRows(s):[])])+'<div class="mt">'+fileBtn(s.file)+'</div>';
 }
 const soSched=o=>{const p=String(o.Termin).split('/').map(Number),n=p.length===3?['DP','Instalasi','BAST']:['DP','Pelunasan'];let left=o.Nilai;return p.map((x,i)=>{const v=i===p.length-1?left:Math.round(o.Nilai*x/100);left-=v;return (n[i]||'Tahap '+(i+1))+' '+x+'%: '+rp(v);});};
-const canSoPdf=()=>['SALES','FINANCE','MANAJER'].includes(S.user.role);
+const canSoPdf=()=>['SALES','FINANCE','MANAJER','FINANCE_PROCUREMENT'].includes(S.user.role);
 const soPdfBtn=(id,cls='sm')=>canSoPdf()&&id?btn('sopdf','Unduh PDF',id,cls):'';
-const soCard=(o,link)=>`<div class="card"><div class="row between mb"><div><b>${e(o.Nama_Klien)}</b><div class="mono">${e(o.No_SO)}</div></div>${badge('Termin '+o.Termin,'b-g')}</div>${o.statusBeli?`<div class="gate mb"><span>Status pembelian</span>${badge(o.statusBeli)}</div>`:''}${kv([['Nilai',rp(o.Nilai)],['Tanggal',tgl(o.Tanggal)],['Produk',pn(o.Kode_Produk)],['SPH',o.No_SPH],['Sales',isM()?o.Nama_Sales:''],['Rincian',soSched(o).join('\n')],['Bukti',o.Jenis_Bukti+(o.No_PO?' '+o.No_PO:'')],['Catatan',o.Catatan]])}<div class="row mt">${soPdfBtn(o.ID_SO,'pri sm')}${lingkupBtn(o)}${o.file?fileBtn(o.file):''}${/^https:\/\//.test(o.Link_Bukti)?`<a href="${e(o.Link_Bukti)}" target="_blank" rel="noopener">Tautan bukti</a>`:''}${isM()&&(S.pembelian||[]).some(b=>b.id===o.ID_SO)?btn('bopen','Buka pembelian',o.ID_SO,'sm'):''}${link?btn('open','Buka kartu',o.ID_Kartu,'sm'):adm('SO_WO',o.ID_SO)}</div></div>`;
-function vSo(){const l=S.cards.flatMap(c=>c.so).sort((a,b)=>a.Dibuat<b.Dibuat?1:-1);return head('Riwayat SO/WO',isM()?btn('nav','← Ringkasan','summary','sm'):'')+'<div class="stats">'+stat(l.length,'Jumlah SO/WO')+stat(rp(l.reduce((t,o)=>t+Number(o.Nilai),0)),'Total nilai')+'</div>'+(l.length?'<div class="grid two">'+l.map(o=>soCard(o,true)).join('')+'</div>':empty('Belum ada SO/WO.'));}
+const soCard=(o,link)=>`<div class="card"><div class="row between mb"><div><b>${e(o.Nama_Klien)}</b><div class="mono">${e(o.No_SO)}</div></div>${badge('Termin '+o.Termin,'b-g')}</div>${o.statusBeli?`<div class="gate mb"><span>Status pembelian</span>${badge(o.statusBeli)}</div>`:''}${kv([['Nilai',rp(o.Nilai)],['Tanggal',tgl(o.Tanggal)],['Produk',pn(o.Kode_Produk)],['SPH',o.No_SPH],['Sales',isM()||isFP()?o.Nama_Sales:''],['Rincian',soSched(o).join('\n')],['Bukti',o.Jenis_Bukti+(o.No_PO?' '+o.No_PO:'')],['Catatan',o.Catatan]])}<div class="row mt">${soPdfBtn(o.ID_SO,'pri sm')}${lingkupBtn(o)}${o.file?fileBtn(o.file):''}${/^https:\/\//.test(o.Link_Bukti)?`<a href="${e(o.Link_Bukti)}" target="_blank" rel="noopener">Tautan bukti</a>`:''}${isM()&&(S.pembelian||[]).some(b=>b.id===o.ID_SO)?btn('bopen','Buka pembelian',o.ID_SO,'sm'):''}${link?btn('open','Buka kartu',o.ID_Kartu,'sm'):adm('SO_WO',o.ID_SO)}</div></div>`;
+function vSo(){const l=(S.cards?S.cards.flatMap(c=>c.so):S.so||[]).sort((a,b)=>a.Dibuat<b.Dibuat?1:-1);return head('Riwayat SO/WO',isM()?btn('nav','← Ringkasan','summary','sm'):'')+'<div class="stats">'+stat(l.length,'Jumlah SO/WO')+stat(rp(l.reduce((t,o)=>t+Number(o.Nilai),0)),'Total nilai')+'</div>'+(l.length?'<div class="grid two">'+l.map(o=>soCard(o,!!S.cards)).join('')+'</div>':empty('Belum ada SO/WO.'));}
 function vCard(c){
  const idx=S.opsi.tahap.indexOf(c.Tahap),n=nextStep(c),s=actS(c),open=c.ID_Sales&&c.Tahap!=='SO/WO';
  const wa='https://wa.me/62'+String(c.No_HP).slice(1);
@@ -657,7 +659,7 @@ function bDetail(b){
  if(b.lebih)a+='<div class="note e"><b>Melebihi anggaran '+rp(-sisa)+'.</b> '+(b.alasanLebih?'Alasan: '+e(b.alasanLebih):'Isi alasan.')+(b.diperiksa?'<div>Sudah diperiksa Manajer'+(b.diperiksaInfo?' ('+e(b.diperiksaInfo)+')':'')+'</div>':'')+'</div>';
  a+='<div class="stats">'+stat(rp(b.anggaran),'Anggaran belanja')+stat(rp(b.total),'Total belanja')+'<div class="stat"><b class="'+(sisa<0?'over':'')+'">'+rp(sisa)+'</b><span>Sisa anggaran</span></div></div>';
  a+=kv([['DP',dpText(b)],['Status diubah',b.statusOleh?b.statusOleh+', '+wkt(b.statusWaktu):''],['Paket',paketT(b)]]);
- a+='<div class="row mt">'+(isM()&&b.dp!=='Masuk'?btn('dpm','DP masuk',b.id,'ok'):'')+(isM()&&!b.dp?btn('dpx','Kecualikan DP',b.id):'')+(nx?btn('bst','Tandai '+nx,b.id,'pri'):i===0?'<button type="button" class="btn pri" disabled>Tandai Dipesan</button>':'')+(isM()&&perluCek(b)?btn('lcek','Tandai sudah diperiksa',b.id):'')+(isM()&&i>1?btn('bback','Koreksi status',b.id):'')+(isM()&&i===1?btn('dpb','Batalkan DP',b.id,'bad'):'')+(isM()?btn('sopdf','Unduh PDF SO/WO',b.id)+btn('open','Kartu customer',b.kartu):'')+'</div></div>';
+ a+='<div class="row mt">'+((isM()||isFP())&&b.dp!=='Masuk'?btn('dpm','DP masuk',b.id,'ok'):'')+(isM()&&!b.dp?btn('dpx','Kecualikan DP',b.id):'')+(nx?btn('bst','Tandai '+nx,b.id,'pri'):i===0?'<button type="button" class="btn pri" disabled>Tandai Dipesan</button>':'')+(isM()&&perluCek(b)?btn('lcek','Tandai sudah diperiksa',b.id):'')+(isM()&&i>1?btn('bback','Koreksi status',b.id):'')+(isM()&&i===1?btn('dpb','Batalkan DP',b.id,'bad'):'')+(isM()?btn('sopdf','Unduh PDF SO/WO',b.id)+btn('open','Kartu customer',b.kartu):'')+'</div></div>';
  a+='<div class="card"><div class="row between mb"><h3 style="margin:0">Daftar barang ('+b.barang.length+')</h3><div class="row">'+(lock?'':btn('bedit',b.barang.length?'Edit barang & harga':'+ Tambah barang',b.id,'pri sm'))+(b.bisaBaca&&!lock?btn('bbaca','Baca PDF SPH',b.id,'sm'):'')+(b.barang.length?btn('bpdf','PDF untuk pemasok',b.id,'sm'):'')+'</div></div>'+(b.dirapikan?'<p class="mute mb">'+e(dirapikan(b.dirapikan))+'</p>':'');
  if(b.ajakBaca&&!lock)a+='<div class="note w mb" id="ajakBaca"><b>Daftar barang belum dirinci dari SPH.</b> Daftar ini belum pernah dirapikan saat pemeriksaan teknis, jadi isinya mungkin masih umum. Tekan <b>Baca PDF SPH</b> untuk mengambil rincian barang dari file SPH, lalu periksa hasilnya sebelum disimpan.</div>';
  else if(!b.dirapikan&&!b.diedit&&b.bisaBaca&&!lock)a+='<p class="mute mb">Daftar barang belum dirapikan saat pemeriksaan teknis. Bila perlu, gunakan Baca PDF SPH untuk mengambil rinciannya.</p>';
@@ -854,7 +856,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoUpdate
 setInterval(autoUpdate,10*60*1000);
 sess=store.get(K_SESS);
 /* Cache dipakai walau versi frontend dan backend berbeda; yang diperiksa pemilik dan bentuk datanya. */
-const CACHE_NEED={SALES:['cards','bebas','sales','sumber','logs','logHari','paket'],MANAJER:['cards','bebas','sales','sumber','logs','paket','akun','libur','masterHpp'],DM:['leads','deals','sales','sumber','logs','logHari'],FINANCE:['sph','masterHpp'],SPV_TEKNIS:['antrian','riwayat'],PROCUREMENT:['pembelian']};
+const CACHE_NEED={SALES:['cards','bebas','sales','sumber','logs','logHari','paket'],MANAJER:['cards','bebas','sales','sumber','logs','paket','akun','libur','masterHpp'],DM:['leads','deals','sales','sumber','logs','logHari'],FINANCE:['sph','masterHpp'],SPV_TEKNIS:['antrian','riwayat'],PROCUREMENT:['pembelian'],FINANCE_PROCUREMENT:['sph','masterHpp','pembelian','so']};
 function cacheOk(c){
  if(!c||!c.user||!sess.user||c.user.id!==sess.user.id||c.user.role!==sess.user.role||!MENU[c.user.role]||!c.today)return false;
  if(!['produk',...CACHE_NEED[c.user.role]].every(k=>Array.isArray(c[k])))return false;
