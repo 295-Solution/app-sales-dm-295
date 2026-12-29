@@ -785,7 +785,7 @@ const A={
  result:id=>form('Hasil dari klien',chips('Keputusan klien','hasil',['Setuju','Revisi','Lost'],'')+'<div data-show="hasil=Lost">'+sel('Alasan lost','alasan',S.opsi.alasan,'',{ph:'Pilih alasan'})+'</div>'+ta('Catatan (opsional)','catatan'),async v=>{need(v.hasil,'Pilih keputusan klien.');await save('hasilSph',Object.assign(v,{id}),'Hasil klien tersimpan.',dlgCtx.rid);}),
  sof:async id=>{const s=findS(id),big=s.Nilai_Total>=S.opsi.ambang,ctx={},up=single(s.ID_Kartu,'bukti',ctx);
   let d={};try{d=await api('drafLingkup',{id});}catch(x){d={};}
-  form('Buat SO/WO','<div class="note g">'+rp(s.Nilai_Total)+' · Termin otomatis <b>'+s.termin+'</b></div>'+(big?'<input type="hidden" name="jenis" value="PO/Kontrak"><p class="mute mb">Nilai Rp 50 juta ke atas wajib PO/kontrak.</p>':chips('Jenis bukti','jenis',['PO/Kontrak','Konfirmasi WA'],'Konfirmasi WA'))+'<div data-show="jenis=PO/Kontrak">'+inp('Nomor PO / kontrak','noPo')+'</div>'+fileIn('Berkas bukti','image/*,.pdf,.doc,.docx')+'<div data-show="jenis=Konfirmasi WA">'+inp('atau tautan bukti (https://)','link','',{t:'url'})+'</div>'+ta('Catatan (opsional)','catatan')+'<details class="mt"><summary>Lingkup pekerjaan & pekerjaan ekstra (opsional)</summary><div class="mt">'+lingkupForm(d,'')+'</div></details>',
+  form('Buat SO/WO','<div class="note g">'+rp(s.Nilai_Total)+' · Termin otomatis <b>'+s.termin+'</b></div>'+(big?'<input type="hidden" name="jenis" value="PO/Kontrak"><p class="mute mb">Nilai Rp 50 juta ke atas wajib PO/kontrak.</p>':chips('Jenis bukti','jenis',['PO/Kontrak','Konfirmasi WA'],'Konfirmasi WA'))+'<div data-show="jenis=PO/Kontrak">'+inp('Nomor PO / kontrak','noPo')+'</div>'+fileIn('Berkas bukti','image/*,.pdf,.doc,.docx')+'<div data-show="jenis=Konfirmasi WA">'+inp('atau tautan bukti (https://)','link','',{t:'url'})+'</div>'+ta('Catatan (opsional)','catatan')+'<details class="mt" open><summary>Lingkup pekerjaan & pekerjaan ekstra (opsional)</summary><div class="mt">'+lingkupForm(d,'')+'</div></details>',
   async(v,f)=>{const has=f.querySelector('input[type=file]').files[0];if(v.jenis==='PO/Kontrak'){need(v.noPo,'Nomor PO/kontrak wajib diisi.');need(has,'Berkas PO/kontrak wajib diunggah.');}else need(has||v.link,'Unggah bukti WA atau isi tautannya.');
    await save('buatSo',Object.assign(v,{id,file:await up(f)},lingkupVals(v,f)),r=>'SO/WO '+r.kode+' dibuat.',ctx.rid);},'Buat SO/WO',Object.assign(ctx,{wide:true}));},
  hpp:id=>{const s=findS(id);form('Isi HPP · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div>'+money('Total HPP (Rp)','hpp',s.hpp?s.hpp.Total_HPP:'')+'<div class="note" id="mg" hidden></div>'+ta('Catatan internal (opsional)','catatan'),v=>save('isiHpp',Object.assign(v,{id}),'HPP disimpan.',dlgCtx.rid),'Simpan HPP',{nilai:s.Nilai_Total});},
@@ -868,7 +868,8 @@ autoUpdate();
 Object.assign(A,{
  addL:()=>{$('rL').insertAdjacentHTML('beforeend',rowL({}));},
  addE:()=>{$('rE').insertAdjacentHTML('beforeend',rowE({}));},
- lkp:id=>{const o=findSo(id);if(!canLingkup(o))return;const d=o.lingkup||{};
+ lkp:async id=>{const o=findSo(id);if(!canLingkup(o))return;let d=o.lingkup||{};
+  if(d.otomatis){try{d=await api('drafLingkup',{id,sumber:'so'});}catch(er){toast(er.message||'Draf lingkup belum dapat dimuat. Coba lagi.');return;}}
   form('Lingkup pekerjaan · '+o.No_SO,lingkupForm(d,d.otomatis?'SO/WO ini belum punya isian lingkup, jadi ditampilkan draf otomatis dari data yang ada.':''),
    (v,f)=>save('simpanLingkupSo',Object.assign({id},lingkupVals(v,f)),'Lingkup pekerjaan disimpan.',dlgCtx.rid),'Simpan lingkup',{wide:true});}
 });
