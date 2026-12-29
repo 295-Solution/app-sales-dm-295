@@ -111,7 +111,7 @@ dialog.wide{width:min(1120px,calc(100vw - 24px))}
 .lkp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:0 8px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .lkp.eks{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.8fr) auto}
 .lkp label.f{margin-bottom:4px;font-size:12.5px;min-width:0}
-.lkp textarea{display:block;width:100%;min-height:42px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+.lkp textarea{display:block;width:100%;min-height:42px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;field-sizing:content}
 .lkp .act{display:flex;align-items:end;padding-top:20px}
 @media(max-width:759px){.lkp,.lkp.eks{grid-template-columns:minmax(0,1fr)}.lkp .act{padding-top:0;justify-content:flex-end}}
 .chk>span{min-width:0;overflow-wrap:anywhere}.chk .mute{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -606,8 +606,8 @@ function rowB(x={},k='b'){
   +'<div class="act">'+(buy?'<span class="sub2"></span>':'')+'<button type="button" class="btn sm" data-a="rmrow" aria-label="Hapus baris">'+(buy?'✕':'Hapus')+'</button></div></div></div>';
 }
 /* Tinggi area teks nama & spesifikasi mengikuti isinya (cadangan bila field-sizing belum didukung). */
-function fitTA(t){if(!t||t.tagName!=='TEXTAREA'||!t.closest('.brg')||!t.offsetWidth)return;t.style.height='auto';const cs=getComputedStyle(t);t.style.height=(t.scrollHeight+(cs.boxSizing==='border-box'?parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth):0))+'px';}
-const fitAllTA=root=>(root||document).querySelectorAll('.brg textarea').forEach(fitTA);
+function fitTA(t){if(!t||t.tagName!=='TEXTAREA'||!t.closest('.brg,.lkp')||!t.offsetWidth)return;t.style.height='auto';const cs=getComputedStyle(t);t.style.height=(t.scrollHeight+(cs.boxSizing==='border-box'?parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth):0))+'px';}
+const fitAllTA=root=>(root||document).querySelectorAll('.brg textarea,.lkp textarea').forEach(fitTA);
 document.addEventListener('input',ev=>{if(ev.target.tagName==='TEXTAREA')fitTA(ev.target);});
 document.addEventListener('toggle',ev=>fitAllTA(ev.target),true);
 window.addEventListener('resize',()=>fitAllTA($('dlg')));
@@ -866,8 +866,8 @@ else{store.del(K_CACHE);sess=null;screen('login');}
 autoUpdate();
 
 Object.assign(A,{
- addL:()=>{$('rL').insertAdjacentHTML('beforeend',rowL({}));},
- addE:()=>{$('rE').insertAdjacentHTML('beforeend',rowE({}));},
+ addL:()=>{$('rL').insertAdjacentHTML('beforeend',rowL({}));fitAllTA($('rL'));},
+ addE:()=>{$('rE').insertAdjacentHTML('beforeend',rowE({}));fitAllTA($('rE'));},
  lkp:async id=>{const o=findSo(id);if(!canLingkup(o))return;let d=o.lingkup||{};
   if(d.otomatis){try{d=await api('drafLingkup',{id,sumber:'so'});}catch(er){toast(er.message||'Draf lingkup belum dapat dimuat. Coba lagi.');return;}}
   form('Lingkup pekerjaan · '+o.No_SO,lingkupForm(d,d.otomatis?'SO/WO ini belum punya isian lingkup, jadi ditampilkan draf otomatis dari data yang ada.':''),
