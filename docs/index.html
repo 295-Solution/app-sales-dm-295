@@ -108,6 +108,12 @@ section.sec{margin-bottom:18px}section.sec>h3{margin-bottom:8px}
 .brg .sub2:not(:empty)::before{content:'Subtotal ';font-weight:400;color:var(--mute)}
 dialog.wide{width:min(1120px,calc(100vw - 24px))}
 @media(min-width:760px){.brg.b4 .meta{grid-template-columns:130px 150px minmax(0,1fr)}.brg.b6 .meta{grid-template-columns:110px 120px minmax(0,1.5fr) minmax(0,1fr) auto}.brg.b6 .meta .pm{grid-column:auto}.brg input,.brg textarea{padding:8px 9px}}
+.lkp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:0 8px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.lkp.eks{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.8fr) auto}
+.lkp label.f{margin-bottom:4px;font-size:12.5px;min-width:0}
+.lkp textarea{display:block;width:100%;min-height:42px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+.lkp .act{display:flex;align-items:end;padding-top:20px}
+@media(max-width:759px){.lkp,.lkp.eks{grid-template-columns:minmax(0,1fr)}.lkp .act{padding-top:0;justify-content:flex-end}}
 .chk>span{min-width:0;overflow-wrap:anywhere}.chk .mute{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:759px){nav#nav.six button{font-size:10px;padding:7px 0}}
 @media(max-width:340px){nav#nav.six button{font-size:9px}}
@@ -137,7 +143,7 @@ dialog.wide{width:min(1120px,calc(100vw - 24px))}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.1-sales-dm-20261229';
+const BUILD='v1.2.2-sales-dm-20261229';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
 const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement'};
@@ -302,7 +308,7 @@ function sphBody(s,fin){
 const soSched=o=>{const p=String(o.Termin).split('/').map(Number),n=p.length===3?['DP','Instalasi','BAST']:['DP','Pelunasan'];let left=o.Nilai;return p.map((x,i)=>{const v=i===p.length-1?left:Math.round(o.Nilai*x/100);left-=v;return (n[i]||'Tahap '+(i+1))+' '+x+'%: '+rp(v);});};
 const canSoPdf=()=>['SALES','FINANCE','MANAJER'].includes(S.user.role);
 const soPdfBtn=(id,cls='sm')=>canSoPdf()&&id?btn('sopdf','Unduh PDF',id,cls):'';
-const soCard=(o,link)=>`<div class="card"><div class="row between mb"><div><b>${e(o.Nama_Klien)}</b><div class="mono">${e(o.No_SO)}</div></div>${badge('Termin '+o.Termin,'b-g')}</div>${o.statusBeli?`<div class="gate mb"><span>Status pembelian</span>${badge(o.statusBeli)}</div>`:''}${kv([['Nilai',rp(o.Nilai)],['Tanggal',tgl(o.Tanggal)],['Produk',pn(o.Kode_Produk)],['SPH',o.No_SPH],['Sales',isM()?o.Nama_Sales:''],['Rincian',soSched(o).join('\n')],['Bukti',o.Jenis_Bukti+(o.No_PO?' '+o.No_PO:'')],['Catatan',o.Catatan]])}<div class="row mt">${soPdfBtn(o.ID_SO,'pri sm')}${o.file?fileBtn(o.file):''}${/^https:\/\//.test(o.Link_Bukti)?`<a href="${e(o.Link_Bukti)}" target="_blank" rel="noopener">Tautan bukti</a>`:''}${isM()&&(S.pembelian||[]).some(b=>b.id===o.ID_SO)?btn('bopen','Buka pembelian',o.ID_SO,'sm'):''}${link?btn('open','Buka kartu',o.ID_Kartu,'sm'):adm('SO_WO',o.ID_SO)}</div></div>`;
+const soCard=(o,link)=>`<div class="card"><div class="row between mb"><div><b>${e(o.Nama_Klien)}</b><div class="mono">${e(o.No_SO)}</div></div>${badge('Termin '+o.Termin,'b-g')}</div>${o.statusBeli?`<div class="gate mb"><span>Status pembelian</span>${badge(o.statusBeli)}</div>`:''}${kv([['Nilai',rp(o.Nilai)],['Tanggal',tgl(o.Tanggal)],['Produk',pn(o.Kode_Produk)],['SPH',o.No_SPH],['Sales',isM()?o.Nama_Sales:''],['Rincian',soSched(o).join('\n')],['Bukti',o.Jenis_Bukti+(o.No_PO?' '+o.No_PO:'')],['Catatan',o.Catatan]])}<div class="row mt">${soPdfBtn(o.ID_SO,'pri sm')}${lingkupBtn(o)}${o.file?fileBtn(o.file):''}${/^https:\/\//.test(o.Link_Bukti)?`<a href="${e(o.Link_Bukti)}" target="_blank" rel="noopener">Tautan bukti</a>`:''}${isM()&&(S.pembelian||[]).some(b=>b.id===o.ID_SO)?btn('bopen','Buka pembelian',o.ID_SO,'sm'):''}${link?btn('open','Buka kartu',o.ID_Kartu,'sm'):adm('SO_WO',o.ID_SO)}</div></div>`;
 function vSo(){const l=S.cards.flatMap(c=>c.so).sort((a,b)=>a.Dibuat<b.Dibuat?1:-1);return head('Riwayat SO/WO',isM()?btn('nav','← Ringkasan','summary','sm'):'')+'<div class="stats">'+stat(l.length,'Jumlah SO/WO')+stat(rp(l.reduce((t,o)=>t+Number(o.Nilai),0)),'Total nilai')+'</div>'+(l.length?'<div class="grid two">'+l.map(o=>soCard(o,true)).join('')+'</div>':empty('Belum ada SO/WO.'));}
 function vCard(c){
  const idx=S.opsi.tahap.indexOf(c.Tahap),n=nextStep(c),s=actS(c),open=c.ID_Sales&&c.Tahap!=='SO/WO';
@@ -391,7 +397,7 @@ function vApprove(){
  const l=appr().sort((a,b)=>needM(b)-needM(a));
  return head('Persetujuan')+lebihWarn()+(l.length?'<div class="grid two">'+l.map(s=>`<div class="card"><div class="row between mb"><div><b>${e(s.c.Nama)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)}</div></div>${btn('open','Kartu',s.ID_Kartu,'sm')}</div>${kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Paket',paketT(s)],...finRows(s)])}${fileBtn(s.file)}${gates(s,true)}
  <div class="row mt">${s.Cek_Harga==='Antre'?btn('hpp','Isi HPP',s.ID_SPH,'pri'):''}${s.Cek_Harga==='Menunggu'?btn('dec','Putuskan margin',s.ID_SPH+'|margin','pri'):''}${s.Cek_Diskon==='Menunggu'?btn('dec',s.Level_Diskon==='Mister'?'Catat keputusan Mister':'Putuskan diskon',s.ID_SPH+'|diskon','pri'):''}</div>
- ${s.Cek_RAB==='Menunggu'?'<details><summary>Lihat barang / putuskan RAB</summary>'+units(s.barang||s.unit)+rapiBtns(s.ID_SPH,s.file&&s.file.mime==='application/pdf')+'<div class="row mt">'+rabBtns(s.ID_SPH)+'</div></details>':''}</div>`).join('')+'</div>':empty('Tidak ada SPH yang menunggu persetujuan.'));
+ ${s.Cek_RAB==='Menunggu'?'<details><summary>Lihat barang RAB</summary>'+units(s.barang||s.unit)+'<p class="mute mt">ACC teknis RAB dilakukan oleh SPV Teknis.</p></details>':''}</div>`).join('')+'</div>':empty('Tidak ada SPH yang menunggu persetujuan.'));
 }
 function vSummary(){
  const m=S.today.slice(0,7),so=S.cards.flatMap(c=>c.so),sm=so.filter(o=>o.Tanggal.slice(0,7)===m),sum=a=>a.reduce((t,o)=>t+Number(o.Nilai),0);
@@ -720,6 +726,37 @@ const AB={
   form('PDF untuk pemasok','<p class="mute mb">Berisi nomor SO, nama barang, tipe, jumlah, dan satuan. Tanpa harga.</p>'+sel('Barang yang dicantumkan','pm',[['','Semua barang'],...pem.map(p=>[p,'Khusus '+p])],''),async v=>{await bPdf(id,v.pm);return 'keep';},'Buat PDF');}
 };
 
+/* ---------- Lingkup pekerjaan & pekerjaan ekstra SO/WO (v1.2.2) ---------- */
+const canLingkup=o=>!!o&&(isM()||(S.user.role==='SALES'&&o.ID_Sales===S.user.id));
+const findSo=id=>S.cards.flatMap(c=>c.so||[]).find(o=>o.ID_SO===id);
+const lingkupBtn=o=>canLingkup(o)?btn('lkp','Edit lingkup',o.ID_SO,'sm'):'';
+function rowL(x={}){
+ return '<div class="rep lkp" data-l><label class="f">Poin pekerjaan<textarea data-k="poin" aria-label="Poin pekerjaan" rows="1" maxlength="160" placeholder="Contoh: Instalasi dan konfigurasi">'+e(x.poin)+'</textarea></label>'
+  +'<label class="f">Detail / batasan<textarea data-k="detail" aria-label="Detail / batasan" rows="2" maxlength="1000" placeholder="Contoh: Penarikan kabel hanya sampai server. Di luar itu tidak termasuk.">'+e(x.detail)+'</textarea></label>'
+  +'<div class="act"><button type="button" class="btn sm" data-a="rmrow" aria-label="Hapus poin">Hapus</button></div></div>';
+}
+function rowE(x={}){
+ return '<div class="rep lkp eks" data-e><label class="f">Pekerjaan tambahan<textarea data-k="pekerjaan" aria-label="Pekerjaan tambahan" rows="1" maxlength="160" placeholder="Contoh: Penambahan titik kamera">'+e(x.pekerjaan)+'</textarea></label>'
+  +'<label class="f">Detail<textarea data-k="detail" aria-label="Detail pekerjaan tambahan" rows="2" maxlength="1000" placeholder="Jelaskan pekerjaan tambahan ini">'+e(x.detail)+'</textarea></label>'
+  +'<label class="f">Biaya tambahan (opsional)<input type="text" inputmode="numeric" data-money data-k="biaya" aria-label="Biaya tambahan" placeholder="Kosongkan bila belum ditentukan" value="'+e(x.biaya===''||x.biaya==null?'':Number(x.biaya).toLocaleString('id-ID'))+'"></label>'
+  +'<div class="act"><button type="button" class="btn sm" data-a="rmrow" aria-label="Hapus pekerjaan tambahan">Hapus</button></div></div>';
+}
+function lingkupForm(d,catatan){
+ d=d||{};
+ return (catatan?'<p class="mute mb">'+e(catatan)+'</p>':'')
+  +'<div class="lbl">Lingkup pekerjaan</div><p class="mute mb">Terisi otomatis dari survei, SPH, dan daftar barang. Ubah bila perlu. Tulis juga batas pekerjaan, misalnya sampai mana penarikan kabel dikerjakan. Jangan cantumkan HPP atau harga beli.</p>'
+  +ta('Ringkasan pekerjaan','ringkas',d.ringkas||'',{p:'Ringkasan singkat pekerjaan yang dikerjakan'})
+  +'<div class="lbl">Poin pekerjaan</div><div id="rL">'+(d.poin||[]).map(rowL).join('')+'</div>'+btn('addL','+ Tambah poin','','sm')
+  +'<div class="mt">'+ta('Batasan pekerjaan / di luar lingkup (opsional)','batasan',d.batasan||'',{p:'Contoh: Instalasi kabel listrik maksimal sesuai kesepakatan dari server. Pekerjaan sipil oleh klien tidak termasuk.'})+'</div>'
+  +'<div class="lbl mt">Pekerjaan ekstra / tambahan (opsional)</div><p class="mute mb">Tidak mengubah nilai SO/WO. Bila biaya diisi, totalnya ditampilkan terpisah di PDF.</p>'
+  +'<div id="rE">'+(d.ekstra||[]).map(rowE).join('')+'</div>'+btn('addE','+ Tambah pekerjaan ekstra','','sm')
+  +(d.ubahOleh?'<p class="mute mt">Lingkup terakhir diubah oleh '+e(d.ubahOleh)+(d.ubahPada?' · '+e(wkt(d.ubahPada)):'')+'</p>':'')
+  +(d.ekstraOleh?'<p class="mute">Pekerjaan ekstra terakhir diubah oleh '+e(d.ekstraOleh)+(d.ekstraPada?' · '+e(wkt(d.ekstraPada)):'')+'</p>':'');
+}
+const getL=f=>rowsOf(f,'[data-l]').filter(x=>x.poin||x.detail);
+const getE=f=>rowsOf(f,'[data-e]').filter(x=>x.pekerjaan||x.detail||x.biaya).map(x=>({...x,biaya:(x.biaya||'').replace(/\D/g,'')}));
+const lingkupVals=(v,f)=>({ringkas:v.ringkas||'',batasan:v.batasan||'',poin:getL(f),ekstra:getE(f)});
+
 
 const pair=s=>{const i=s.indexOf('|');return [s.slice(0,i),s.slice(i+1)];};
 const A={
@@ -746,10 +783,11 @@ const A={
  send:id=>form('Tandai SPH terkirim','<p class="mute mb">Kirim file SPH ke klien, lalu catat di sini. Follow up dijadwalkan 3 hari lagi.</p><p class="mb">'+fileBtn(findS(id).file).replace('data-a="file"','data-a="dl"')+'</p>'+chips('Dikirim lewat','via',['WA','Email','Langsung'],'WA'),v=>save('kirimSph',{id,via:v.via},'SPH tercatat terkirim.',dlgCtx.rid),'Sudah dikirim'),
  dl:async id=>{const f=await fetchFile(id);const a=document.createElement('a');a.href=f.url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();},
  result:id=>form('Hasil dari klien',chips('Keputusan klien','hasil',['Setuju','Revisi','Lost'],'')+'<div data-show="hasil=Lost">'+sel('Alasan lost','alasan',S.opsi.alasan,'',{ph:'Pilih alasan'})+'</div>'+ta('Catatan (opsional)','catatan'),async v=>{need(v.hasil,'Pilih keputusan klien.');await save('hasilSph',Object.assign(v,{id}),'Hasil klien tersimpan.',dlgCtx.rid);}),
- sof:id=>{const s=findS(id),big=s.Nilai_Total>=S.opsi.ambang,ctx={},up=single(s.ID_Kartu,'bukti',ctx);
-  form('Buat SO/WO','<div class="note g">'+rp(s.Nilai_Total)+' · Termin otomatis <b>'+s.termin+'</b></div>'+(big?'<input type="hidden" name="jenis" value="PO/Kontrak"><p class="mute mb">Nilai Rp 50 juta ke atas wajib PO/kontrak.</p>':chips('Jenis bukti','jenis',['PO/Kontrak','Konfirmasi WA'],'Konfirmasi WA'))+'<div data-show="jenis=PO/Kontrak">'+inp('Nomor PO / kontrak','noPo')+'</div>'+fileIn('Berkas bukti','image/*,.pdf,.doc,.docx')+'<div data-show="jenis=Konfirmasi WA">'+inp('atau tautan bukti (https://)','link','',{t:'url'})+'</div>'+ta('Catatan (opsional)','catatan'),
+ sof:async id=>{const s=findS(id),big=s.Nilai_Total>=S.opsi.ambang,ctx={},up=single(s.ID_Kartu,'bukti',ctx);
+  let d={};try{d=await api('drafLingkup',{id});}catch(x){d={};}
+  form('Buat SO/WO','<div class="note g">'+rp(s.Nilai_Total)+' · Termin otomatis <b>'+s.termin+'</b></div>'+(big?'<input type="hidden" name="jenis" value="PO/Kontrak"><p class="mute mb">Nilai Rp 50 juta ke atas wajib PO/kontrak.</p>':chips('Jenis bukti','jenis',['PO/Kontrak','Konfirmasi WA'],'Konfirmasi WA'))+'<div data-show="jenis=PO/Kontrak">'+inp('Nomor PO / kontrak','noPo')+'</div>'+fileIn('Berkas bukti','image/*,.pdf,.doc,.docx')+'<div data-show="jenis=Konfirmasi WA">'+inp('atau tautan bukti (https://)','link','',{t:'url'})+'</div>'+ta('Catatan (opsional)','catatan')+'<details class="mt"><summary>Lingkup pekerjaan & pekerjaan ekstra (opsional)</summary><div class="mt">'+lingkupForm(d,'')+'</div></details>',
   async(v,f)=>{const has=f.querySelector('input[type=file]').files[0];if(v.jenis==='PO/Kontrak'){need(v.noPo,'Nomor PO/kontrak wajib diisi.');need(has,'Berkas PO/kontrak wajib diunggah.');}else need(has||v.link,'Unggah bukti WA atau isi tautannya.');
-   await save('buatSo',Object.assign(v,{id,file:await up(f)}),r=>'SO/WO '+r.kode+' dibuat.',ctx.rid);},'Buat SO/WO',ctx);},
+   await save('buatSo',Object.assign(v,{id,file:await up(f)},lingkupVals(v,f)),r=>'SO/WO '+r.kode+' dibuat.',ctx.rid);},'Buat SO/WO',Object.assign(ctx,{wide:true}));},
  hpp:id=>{const s=findS(id);form('Isi HPP · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div>'+money('Total HPP (Rp)','hpp',s.hpp?s.hpp.Total_HPP:'')+'<div class="note" id="mg" hidden></div>'+ta('Catatan internal (opsional)','catatan'),v=>save('isiHpp',Object.assign(v,{id}),'HPP disimpan.',dlgCtx.rid),'Simpan HPP',{nilai:s.Nilai_Total});},
  dec:arg=>{const [id,jenis]=pair(arg),s=findS(id),mi=jenis==='diskon'&&s.Level_Diskon==='Mister';
   form(jenis==='diskon'?'Diskon '+s.Diskon_Persen+'%':'Persetujuan margin',kv([['SPH',s.No_SPH],['Nilai',rp(s.Nilai_Total)],['Margin',s.hpp?s.hpp.Margin_Persen+'%':'']])+'<div class="mb"></div>'+chips('Keputusan','keputusan',['Disetujui','Ditolak'],'')+(mi?'<div data-show="keputusan=Disetujui">'+chk('Mister sudah menyetujui diskon ini','misterSetuju')+'</div>':'')+ta(mi?'Catatan persetujuan Mister (wajib, mis. tanggal & media)':jenis==='margin'?'Catatan internal (tidak terlihat sales)':'Catatan (wajib bila ditolak)','catatan'),
@@ -826,6 +864,14 @@ function cacheOk(c){
 if(sess&&sess.token&&sess.exp>Date.now()){view=store.get(K_VIEW)||view;const c=store.get(K_CACHE);if(cacheOk(c)){S=c;try{render();}catch(er){S=null;$('main').innerHTML='';}}load();}
 else{store.del(K_CACHE);sess=null;screen('login');}
 autoUpdate();
+
+Object.assign(A,{
+ addL:()=>{$('rL').insertAdjacentHTML('beforeend',rowL({}));},
+ addE:()=>{$('rE').insertAdjacentHTML('beforeend',rowE({}));},
+ lkp:id=>{const o=findSo(id);if(!canLingkup(o))return;const d=o.lingkup||{};
+  form('Lingkup pekerjaan · '+o.No_SO,lingkupForm(d,d.otomatis?'SO/WO ini belum punya isian lingkup, jadi ditampilkan draf otomatis dari data yang ada.':''),
+   (v,f)=>save('simpanLingkupSo',Object.assign({id},lingkupVals(v,f)),'Lingkup pekerjaan disimpan.',dlgCtx.rid),'Simpan lingkup',{wide:true});}
+});
 
 </script>
 </body>
