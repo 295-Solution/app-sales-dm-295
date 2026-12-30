@@ -247,7 +247,7 @@ th,td{overflow-wrap:normal;word-break:normal}td:first-child{white-space:nowrap}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.5-sales-dm-20261229';
+const BUILD='v1.2.6-sales-dm-20261230';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
 const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement',FINANCE_PROCUREMENT:'Finance & Procurement'};
@@ -430,9 +430,15 @@ function gates(s,fin){
  const g=(l,v,t)=>`<div class="gate"><span>${e(l)}</span>${badge(t||v,COL[v])}</div>`;
  return g(fin?'HPP & margin':'Pemeriksaan harga',s.Cek_Harga,s.Cek_Harga==='Antre'?'Menunggu Finance':s.Cek_Harga==='Menunggu'?'Menunggu Manajer':s.Cek_Harga)+g('Diskon'+(s.Level_Diskon?' ('+s.Level_Diskon+')':''),s.Cek_Diskon,s.Cek_Diskon==='Aman'?'Tanpa persetujuan':s.Cek_Diskon)+g('ACC teknis RAB',s.Cek_RAB);
 }
-const finRows=s=>[['HPP',s.hpp?rp(s.hpp.Total_HPP):'Belum diisi'],['Margin',s.hpp?s.hpp.Margin_Persen+'% ('+s.hpp.Sumber+')':''],['Diisi oleh',s.hpp?s.hpp.Diisi_Oleh:''],['Catatan internal',s.hpp?s.hpp.Catatan:'']];
+const finRows=s=>[['HPP',s.hpp?rp(s.hpp.Total_HPP)+(s.hpp.Sumber==='Sales'?' (diisi Sales)':''):'Belum diisi'],['Margin',s.hpp?s.hpp.Margin_Persen+'% ('+s.hpp.Sumber+')':''],['Diisi oleh',s.hpp?s.hpp.Diisi_Oleh:''],['Catatan internal',s.hpp?s.hpp.Catatan:'']];
+const salesBadge=s=>s.hpp&&s.hpp.Sumber==='Sales'?badge('Diisi Sales','b-b'):'';
+const inReviewS=s=>['Dalam pemeriksaan','Siap kirim'].includes(s.Status);
+const isSales=()=>S.user.role==='SALES';
+// v1.2.6: baris HPP real milik Sales sendiri (tanpa margin).
+const salesHppRows=s=>isSales()&&s.hppSales?[['HPP real (diisi Anda)',rp(s.hppSales.Total_HPP)],['Diisi',wkt(s.hppSales.Diisi_Pada)],['Catatan HPP',s.hppSales.Catatan]]:[];
+const salesHppBtn=q=>isSales()&&inReviewS(q)&&(q.Cek_Harga==='Antre'||(q.hppSales&&q.bolehIsiReal!==false))?btn('hpps',q.hppSales?'Ubah HPP real':'Isi HPP real',q.ID_SPH,q.hppSales?'sm':'pri sm'):'';
 function sphBody(s,fin){
- return kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Termin',s.termin],['Jenis',s.Jenis_SPH==='Standar'?'Paket standar':'Proyek khusus'],['Paket',paketT(s)],['Diajukan',wkt(s.Diajukan)],['Dikirim',s.Dikirim?wkt(s.Dikirim)+' via '+s.Dikirim_Via:''],...(fin?finRows(s):[])])+'<div class="mt">'+fileBtn(s.file)+'</div>';
+ return kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Termin',s.termin],['Jenis',s.Jenis_SPH==='Standar'?'Paket standar':'Proyek khusus'],['Paket',paketT(s)],['Diajukan',wkt(s.Diajukan)],['Dikirim',s.Dikirim?wkt(s.Dikirim)+' via '+s.Dikirim_Via:''],...(fin?finRows(s):salesHppRows(s))])+'<div class="mt">'+fileBtn(s.file)+'</div>';
 }
 const soSched=o=>{const p=String(o.Termin).split('/').map(Number),n=p.length===3?['DP','Instalasi','BAST']:['DP','Pelunasan'];let left=o.Nilai;return p.map((x,i)=>{const v=i===p.length-1?left:Math.round(o.Nilai*x/100);left-=v;return (n[i]||'Tahap '+(i+1))+' '+x+'%: '+rp(v);});};
 const canSoPdf=()=>['SALES','FINANCE','MANAJER','FINANCE_PROCUREMENT'].includes(S.user.role);
@@ -460,7 +466,7 @@ function vCard(c){
  main+='<div class="row mt">'+sec2.join('')+'</div>';
  main+='<div class="mt">'+kv([['No. HP',c.No_HP],['PIC',c.PIC],['Alamat',c.Alamat],['Follow up berikut',c.Follow_Up_Berikut?tgl(c.Follow_Up_Berikut):''],['Kode lead',c.Customer_ID?c.Kode_Lead:''],['Duplikat dari',c.Duplikat_Dari],['Masuk',wkt(c.Dibuat)]])+'</div></div>';
  main+=c.so.map(o=>soCard(o)).join('');
- main+=c.sph.slice().reverse().map(q=>`<div class="card"><div class="row between mb"><div><h3 style="margin:0">SPH${q.Revisi?' (revisi '+q.Revisi+')':''}</h3><div class="mono">${e(q.No_SPH)}</div></div>${badge(q.Status)}</div>${['Lost','Ditolak'].includes(q.Status)&&q.Catatan_Koreksi&&q!==undefined&&(!s||q.ID_SPH!==s.ID_SPH)?'<div class="note e">'+e(q.Catatan_Koreksi)+'</div>':''}${sphBody(q,isM())}<div class="mt">${gates(q,isM())}</div><details><summary>Daftar barang untuk pemeriksaan teknis</summary>${q.Barang_Dirapikan?`<p class="mute">${e(dirapikan(q.Barang_Dirapikan))}</p>`:''}${units(q.barang||q.unit)}${q.riwayatAcc.map(a=>`<div class="mute mt">${e(a.Pemeriksa)}: ${e(a.Keputusan)} ${e(a.Catatan)} (${wkt(a.Waktu)})</div>`).join('')}</details><div class="row mt">${isM()&&q.Status==='Dalam pemeriksaan'?btn('nav','Buka persetujuan','approve','sm'):''}${adm('SPH',q.ID_SPH)}${isM()&&q.hpp?btn('aedit','Edit HPP','HPP|'+q.hpp.ID_HPP,'sm')+btn('adel','Hapus HPP','HPP|'+q.hpp.ID_HPP,'sm bad'):''}</div></div>`).join('');
+ main+=c.sph.slice().reverse().map(q=>`<div class="card"><div class="row between mb"><div><h3 style="margin:0">SPH${q.Revisi?' (revisi '+q.Revisi+')':''}</h3><div class="mono">${e(q.No_SPH)}</div></div><span class="row">${isM()?salesBadge(q):''}${badge(q.Status)}</span></div>${['Lost','Ditolak'].includes(q.Status)&&q.Catatan_Koreksi&&q!==undefined&&(!s||q.ID_SPH!==s.ID_SPH)?'<div class="note e">'+e(q.Catatan_Koreksi)+'</div>':''}${sphBody(q,isM())}<div class="mt">${gates(q,isM())}</div><details><summary>Daftar barang untuk pemeriksaan teknis</summary>${q.Barang_Dirapikan?`<p class="mute">${e(dirapikan(q.Barang_Dirapikan))}</p>`:''}${units(q.barang||q.unit)}${q.riwayatAcc.map(a=>`<div class="mute mt">${e(a.Pemeriksa)}: ${e(a.Keputusan)} ${e(a.Catatan)} (${wkt(a.Waktu)})</div>`).join('')}</details><div class="row mt">${isM()&&q.Status==='Dalam pemeriksaan'?btn('nav','Buka persetujuan','approve','sm'):''}${adm('SPH',q.ID_SPH)}${isM()&&q.hpp&&inReviewS(q)?btn('hpp','Edit HPP',q.ID_SPH,'sm'):''}${isM()&&q.hpp?btn('aedit','Edit data HPP','HPP|'+q.hpp.ID_HPP,'sm')+btn('adel','Hapus HPP','HPP|'+q.hpp.ID_HPP,'sm bad'):''}${salesHppBtn(q)}</div></div>`).join('');
  const canSv=isM()||(open&&c.Status!=='Lost'&&(!s||['Perlu revisi','Ditolak','Revisi klien'].includes(s.Status)));
  main+=c.survei.slice().reverse().map(v=>`<div class="card"><div class="row between mb"><div><h3 style="margin:0">Survei</h3><div class="mono">${e(v.No_Survei)}</div></div>${badge(v.Status)}</div>${kv(svRows(v))}${photos(v.foto)}${v.lampiran.map(f=>'<div>'+fileBtn(f)+'</div>').join('')}<div class="row mt">${svBtns(v)}${canSv?btn('svf','Ubah survei',v.ID_Survei,'sm'):''}${isM()?btn('adel','Hapus','Survei|'+v.ID_Survei,'sm bad'):''}</div></div>`).join('');
  const tl=`<div class="card"><h3>Riwayat aktivitas</h3>${c.aktivitas.map(a=>`<div class="tl"><b>${e(a.Jenis)}</b> <span class="mute">${wkt(a.Waktu)} · ${e(a.Pelaku)}</span><div class="pre">${e(a.Catatan)}</div>${adm('Aktivitas',a.ID_Aktivitas)}</div>`).join('')||'<p class="mute">Belum ada.</p>'}</div>`;
@@ -509,7 +515,7 @@ function vDeals(){
 }
 const svDet=v=>v?`<details><summary>Hasil survei ${e(v.No_Survei)}</summary><div class="detailc">${v.Perlu_SPV==='Ya'?'<div class="note w">Survei ini ditandai perlu pendampingan SPV.</div>':''}${kv(svRows(v))}${photos(v.foto)}${v.lampiran.map(f=>'<div>'+fileBtn(f)+'</div>').join('')}<div class="row mt">${svBtns(v)}</div></div></details>`:'<p class="mute mt">Tanpa survei.</p>';
 const qS=()=>S.sph.filter(s=>s.Status==='Dalam pemeriksaan'&&s.Cek_Harga==='Antre').reverse();
-const finCard=(s,q)=>`<div class="card"><div class="row between mb"><div><b>${e(s.klien)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)} · ${e(pn(s.Kode_Produk))}</div></div>${badge(s.Status)}</div>${sphBody(s,true)}<div class="mt">${units(s.barang||s.unit)}</div>${svDet(s.survei)}<div class="row mt">${s.Status==='SO dibuat'?soPdfBtn((bAll().find(b=>b.noSph===s.No_SPH)||{}).id):''}${q?btn('hpp','Isi HPP',s.ID_SPH,'pri big'):['Dalam pemeriksaan','Siap kirim'].includes(s.Status)?btn('hpp','Koreksi HPP',s.ID_SPH,'sm'):''}</div></div>`;
+const finCard=(s,q)=>`<div class="card"><div class="row between mb"><div><b>${e(s.klien)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)} · ${e(pn(s.Kode_Produk))}</div></div><span class="row">${salesBadge(s)}${badge(s.Status)}</span></div>${sphBody(s,true)}<div class="mt">${units(s.barang||s.unit)}</div>${svDet(s.survei)}<div class="row mt">${s.Status==='SO dibuat'?soPdfBtn((bAll().find(b=>b.noSph===s.No_SPH)||{}).id):''}${q?btn('hpp','Isi HPP',s.ID_SPH,'pri big'):['Dalam pemeriksaan','Siap kirim'].includes(s.Status)?btn('hpp','Koreksi HPP',s.ID_SPH,'sm'):''}</div></div>`;
 const vQueue=()=>head('Antrean HPP')+(qS().length?'<div class="grid two">'+qS().map(s=>finCard(s,true)).join('')+'</div>':empty('Tidak ada SPH yang menunggu HPP.'));
 const vChecked=()=>{const l=S.sph.filter(s=>s.hpp);return head('SPH Diperiksa')+(l.length?'<div class="grid two">'+l.map(s=>finCard(s)).join('')+'</div>':empty('Belum ada SPH yang diperiksa.'));};
 function masterH(){
@@ -524,8 +530,8 @@ const appr=()=>allS().filter(s=>s.Status==='Dalam pemeriksaan');
 const needM=s=>s.Cek_Harga!=='Aman'&&s.Cek_Harga!=='Disetujui'||s.Cek_Diskon==='Menunggu';
 function vApprove(){
  const l=appr().sort((a,b)=>needM(b)-needM(a));
- return head('Persetujuan')+lebihWarn()+(l.length?'<div class="grid two">'+l.map(s=>`<div class="card"><div class="row between mb"><div><b>${e(s.c.Nama)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)}</div></div>${btn('open','Kartu',s.ID_Kartu,'sm')}</div>${kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Paket',paketT(s)],...finRows(s)])}${fileBtn(s.file)}${gates(s,true)}
- <div class="row mt">${s.Cek_Harga==='Antre'?btn('hpp','Isi HPP',s.ID_SPH,'pri'):''}${s.Cek_Harga==='Menunggu'?btn('dec','Putuskan margin',s.ID_SPH+'|margin','pri'):''}${s.Cek_Diskon==='Menunggu'?btn('dec',s.Level_Diskon==='Mister'?'Catat keputusan Mister':'Putuskan diskon',s.ID_SPH+'|diskon','pri'):''}</div>
+ return head('Persetujuan')+lebihWarn()+(l.length?'<div class="grid two">'+l.map(s=>`<div class="card"><div class="row between mb"><div><b>${e(s.c.Nama)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)}</div></div>${btn('open','Kartu',s.ID_Kartu,'sm')}</div>${salesBadge(s)?`<div class="mb">${salesBadge(s)}</div>`:''}${kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Paket',paketT(s)],...finRows(s)])}${fileBtn(s.file)}${gates(s,true)}
+ <div class="row mt">${s.Cek_Harga==='Antre'?btn('hpp','Isi HPP',s.ID_SPH,'pri'):s.hpp&&inReviewS(s)?btn('hpp','Edit HPP',s.ID_SPH,'sm'):''}${s.Cek_Harga==='Menunggu'?btn('dec','Putuskan margin',s.ID_SPH+'|margin','pri'):''}${s.Cek_Diskon==='Menunggu'?btn('dec',s.Level_Diskon==='Mister'?'Catat keputusan Mister':'Putuskan diskon',s.ID_SPH+'|diskon','pri'):''}</div>
  ${s.Cek_RAB==='Menunggu'?'<details><summary>Lihat barang RAB</summary>'+units(s.barang||s.unit)+'<p class="mute mt">ACC teknis RAB dilakukan oleh SPV Teknis.</p></details>':''}</div>`).join('')+'</div>':empty('Tidak ada SPH yang menunggu persetujuan.'));
 }
 function vSummary(){
@@ -705,7 +711,8 @@ function sphForm(id){
  form(old?'Revisi SPH':'Ajukan SPH',fileIn(old?'Ganti file SPH (kosongkan bila tetap)':'File SPH (PDF, Excel, Word)')+money('Nilai total setelah diskon (Rp)','nilai',o.Nilai_Total||'')+inp('Diskon (%)','diskon',o.Diskon_Persen||0,{t:'number',x:'min="0" max="99" step="0.01"'})
  +(S.paket.length?chips('Jenis penawaran','jenis',['Standar','Khusus'],jenis)+'<div data-show="jenis=Standar"><div id="rP">'+(o.paket.length?o.paket:[{}]).map(rowP).join('')+'</div>'+btn('add','+ Tambah paket','P','sm mb')+'</div><div data-show="jenis=Khusus" class="mute mb">Proyek khusus diperiksa Finance sebelum dapat dikirim.</div>':'<input type="hidden" name="jenis" value="Khusus">')
  +(sv?'<div class="note g mt">Daftar barang diambil otomatis dari survei '+e(sv.No_Survei)+' atau isi paket.</div><details '+(o.Cek_RAB==='Revisi'?'open':'')+'><summary>Tambah barang lain (opsional)</summary><div class="detailc">'+ub+'</div></details>':'<div class="lbl mt mb">Daftar barang untuk pemeriksaan teknis (tanpa harga)</div>'+(S.paket.length?'<p class="mute mb" data-show="jenis=Standar">Boleh dikosongkan bila mengikuti paket.</p>':'')+ub+'<div class="mt">'+sel('Ada kondisi teknis khusus?','pemicu',S.opsi.pemicu,o.Pemicu||'',{ph:'Tidak ada'})+'</div>')
- +'<div class="note mt" id="sphInfo" hidden></div>',
+ +(isSales()?'<div class="mt"><div class="lbl">HPP real (opsional)</div><p class="mute mb">Isi jika HPP real sudah diketahui agar tidak tertahan di antrean Finance.'+'</p>'+money('Total HPP real (Rp)','hpp',old&&old.hppSales?old.hppSales.Total_HPP:'',false)+ta('Catatan HPP (opsional)','catatanHpp',old&&old.hppSales?old.hppSales.Catatan:'')+'</div>':'')
++'<div class="note mt" id="sphInfo" hidden></div>',
  async(v,f)=>{
   need(old||f.querySelector('input[type=file]').files[0],'File SPH wajib diunggah.');need(Number(v.nilai)>=100000,'Nilai total minimal Rp 100.000.');
   const paket=v.jenis==='Standar'?rowsOf(f,'[data-p]').filter(p=>p.id):[];need(v.jenis!=='Standar'||paket.length,'Pilih minimal satu paket.');
@@ -713,7 +720,7 @@ function sphForm(id){
   if(!sv&&!unit.length&&paket.length)unit=paket.map(p=>({nama:S.paket.find(x=>x.id===p.id).nama,jumlah:p.jumlah,catatan:''}));
   need(sv||unit.length,'Isi minimal satu unit untuk pemeriksaan teknis.');
   need(sv||(Number(v.nilai)<S.opsi.ambang&&!v.pemicu&&!mustSv(c)),'Survei wajib dilengkapi sebelum SPH ini (nilai Rp 50 juta ke atas, MCFA, multi produk, atau kondisi teknis khusus).');
-  await save('ajukanSph',{id:c.ID_Kartu,sphId:old?old.ID_SPH:'',file:await up(f),nilai:v.nilai,diskon:v.diskon||0,jenis:v.jenis,paket,unit,pemicu:v.pemicu||''},r=>'SPH '+r.kode+' diajukan.',ctx.rid);
+  await save('ajukanSph',{id:c.ID_Kartu,sphId:old?old.ID_SPH:'',file:await up(f),nilai:v.nilai,diskon:v.diskon||0,jenis:v.jenis,paket,unit,pemicu:v.pemicu||'',hpp:isSales()?(v.hpp||''):'',catatanHpp:isSales()?(v.catatanHpp||''):''},r=>'SPH '+r.kode+' diajukan.',ctx.rid);
  },'Ajukan SPH',ctx);
 }
 
@@ -917,6 +924,9 @@ const A={
   form('Buat SO/WO','<div class="note g">'+rp(s.Nilai_Total)+' · Termin otomatis <b>'+s.termin+'</b></div>'+(big?'<input type="hidden" name="jenis" value="PO/Kontrak"><p class="mute mb">Nilai Rp 50 juta ke atas wajib PO/kontrak.</p>':chips('Jenis bukti','jenis',['PO/Kontrak','Konfirmasi WA'],'Konfirmasi WA'))+'<div data-show="jenis=PO/Kontrak">'+inp('Nomor PO / kontrak','noPo')+'</div>'+fileIn('Berkas bukti','image/*,.pdf,.doc,.docx')+'<div data-show="jenis=Konfirmasi WA">'+inp('atau tautan bukti (https://)','link','',{t:'url'})+'</div>'+ta('Catatan (opsional)','catatan')+'<details class="mt" open><summary>Lingkup pekerjaan & pekerjaan ekstra (opsional)</summary><div class="mt">'+lingkupForm(d,'')+'</div></details>',
   async(v,f)=>{const has=f.querySelector('input[type=file]').files[0];if(v.jenis==='PO/Kontrak'){need(v.noPo,'Nomor PO/kontrak wajib diisi.');need(has,'Berkas PO/kontrak wajib diunggah.');}else need(has||v.link,'Unggah bukti WA atau isi tautannya.');
    await save('buatSo',Object.assign(v,{id,file:await up(f)},lingkupVals(v,f)),r=>'SO/WO '+r.kode+' dibuat.',ctx.rid);},'Buat SO/WO',Object.assign(ctx,{wide:true}));},
+ hpps:id=>{const s=findS(id),h=s.hppSales;
+  form((h?'Ubah':'Isi')+' HPP real · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div><p class="mute mb">Isi total HPP real SPH ini. Bila HPP sudah diverifikasi Finance/Manajer, HPP tidak dapat diubah lagi oleh Sales.</p>'+money('Total HPP real (Rp)','hpp',h?h.Total_HPP:'')+ta('Catatan HPP (opsional)','catatan',h?h.Catatan:''),
+  async v=>{need(v.hpp,'Isi total HPP real.');await save('isiHpp',{id,hpp:v.hpp,catatan:v.catatan||''},'HPP real disimpan.',dlgCtx.rid);},'Simpan HPP real');},
  hpp:id=>{const s=findS(id);form('Isi HPP · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div>'+money('Total HPP (Rp)','hpp',s.hpp?s.hpp.Total_HPP:'')+'<div class="note" id="mg" hidden></div>'+ta('Catatan internal (opsional)','catatan'),v=>save('isiHpp',Object.assign(v,{id}),'HPP disimpan.',dlgCtx.rid),'Simpan HPP',{nilai:s.Nilai_Total});},
  dec:arg=>{const [id,jenis]=pair(arg),s=findS(id),mi=jenis==='diskon'&&s.Level_Diskon==='Mister';
   form(jenis==='diskon'?'Diskon '+s.Diskon_Persen+'%':'Persetujuan margin',kv([['SPH',s.No_SPH],['Nilai',rp(s.Nilai_Total)],['Margin',s.hpp?s.hpp.Margin_Persen+'%':'']])+'<div class="mb"></div>'+chips('Keputusan','keputusan',['Disetujui','Ditolak'],'')+(mi?'<div data-show="keputusan=Disetujui">'+chk('Mister sudah menyetujui diskon ini','misterSetuju')+'</div>':'')+ta(mi?'Catatan persetujuan Mister (wajib, mis. tanggal & media)':jenis==='margin'?'Catatan internal (tidak terlihat sales)':'Catatan (wajib bila ditolak)','catatan'),
