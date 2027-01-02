@@ -247,7 +247,7 @@ th,td{overflow-wrap:normal;word-break:normal}td:first-child{white-space:nowrap}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.7-sales-dm-20270102';
+const BUILD='v1.2.8-sales-dm-20270102';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
 const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement',FINANCE_PROCUREMENT:'Finance & Procurement'};
@@ -1226,6 +1226,145 @@ save=async function(action,payload,msg,requestId){
 };
 Object.assign(A,{
  feeacc:arg=>{const [id,k]=pair(arg);form(k==='Disetujui'?'Setujui fee':'Tolak fee',ta(k==='Disetujui'?'Catatan (opsional)':'Alasan penolakan','catatan'),async v=>{need(k==='Disetujui'||v.catatan,'Alasan penolakan wajib diisi.');await save('putusFee',{id,keputusan:k,catatan:v.catatan},'Keputusan fee tersimpan.');},'Simpan');}
+});
+
+/* ===== v1.2.8: RAB pada SO/WO, ACC Teknis RAB SO, pelacak langkah, Perlu Tindakan Saya ===== */
+const isTek=()=>S.user.role==='SPV_TEKNIS';
+const rabEditRole=()=>isM()||isFP()||S.user.role==='FINANCE'||S.user.role==='PROCUREMENT';
+const rabTable=(r,opt={})=>{const tek=isTek();let g='';return '<div class="tw"><table><tr><th>Item</th><th class="n">Qty</th>'+(tek?'':'<th class="n">Harga RAB</th><th class="n">Subtotal</th>')+'<th>Kategori</th>'+(opt.beli?'<th>Dibeli</th>':'')+'</tr>'+r.barang.map((x,i)=>{let pre='';if(x.grup&&x.grup!==g){g=x.grup;pre='<tr><td colspan="7"><b>'+e(g)+'</b></td></tr>';}return pre+'<tr><td><b>'+e(x.nama)+'</b>'+(x.tipe?'<div class="mute">'+e(x.tipe)+'</div>':'')+(x.catatan?'<div class="mute">'+e(x.catatan)+'</div>':'')+'</td><td class="n">'+e(qn(x.jumlah))+' '+e(x.satuan)+'</td>'+(tek?'':'<td class="n">'+(x.harga===''||x.harga==null?'-':rp(x.harga))+'</td><td class="n">'+(x.subtotal===''||x.subtotal==null?'-':rp(x.subtotal))+'</td>')+'<td>'+e(x.kategori||'Barang')+'</td>'+(opt.beli?'<td>'+(x.kategori==='Jasa'?'<span class="mute">jasa</span>':'<label><input type="checkbox" data-a="rabcek" data-v="'+opt.so+'|'+i+'" '+(x.dibeli?'checked':'')+' '+(opt.canBeli?'':'disabled')+'> dibeli</label>')+'</td>':'')+'</tr>';}).join('')+(!tek&&r.total!=null?'<tr><td colspan="2"><b>Total RAB</b></td><td></td><td class="n"><b>'+rp(r.total)+'</b></td><td colspan="2"></td></tr>':'')+'</table></div>';};
+const rabCek=(r)=>{if(isTek()||r.total==null)return '';const d=r.total-(r.nilaiSo||0);return '<div class="note '+(Math.abs(d)<=Math.max(1,(r.nilaiSo||0)*0.001)?'g':'w')+'">Total RAB '+rp(r.total)+' · Nilai SO/WO '+rp(r.nilaiSo)+(d?' · selisih '+rp(d):' · sesuai')+'</div>';};
+const rabStatusBadge=st=>badge('RAB: '+(st||'-'),st==='ACC'?'b-g':st==='Revisi'?'b-r':'b-o');
+function rabSection(c,o){
+ const r=o?o.rab:c.rabDraft;const canUp=o?rabEditRole():(rabEditRole()||(isSales()&&c.ID_Sales===S.user.id));
+ let h='<div class="card" data-rab><div class="row between mb"><h3 style="margin:0">RAB '+(o?e(o.No_SO):'(draf sebelum SO/WO)')+'</h3>'+(r&&!r.draft?rabStatusBadge(r.status):'')+'</div>';
+ if(!r)h+='<p class="mute">Belum ada RAB. Unggah file RAB (Excel .xlsx, CSV, atau PDF); daftar item terisi otomatis.</p>';
+ else{
+  if(r.draft)h+='<div class="note">Draf RAB tersimpan. Baris ini otomatis masuk ke SO/WO saat SO/WO dibuat, lalu menunggu ACC Teknis.</div>';
+  h+='<div class="mute mb">Diunggah '+e(r.oleh||'')+' · '+e(wkt(r.pada))+(r.file?' · ':'')+(r.file?fileBtn(r.file):'')+'</div>';
+  if(r.status==='Revisi')h+='<div class="note e">Revisi dari '+e(r.accOleh)+': '+e(r.accCatatan)+'</div>';
+  else if(r.status==='ACC')h+='<div class="note g">ACC Teknis oleh '+e(r.accOleh)+' · '+e(wkt(r.accPada))+(r.accCatatan?' · '+e(r.accCatatan):'')+'</div>';
+  else if(r.status)h+='<div class="note w">Menunggu ACC Teknis (SPV Teknis / Manajer).</div>';
+  h+=rabCek(r)+rabTable(r);
+ }
+ h+='<div class="row mt">'+(canUp?btn('rabup',r?'Ganti / unggah ulang RAB':'Upload RAB',o?o.ID_SO:c.ID_Kartu,'pri sm'):'')+(r&&canUp?btn('rabedit','Koreksi baris RAB',o?o.ID_SO:c.ID_Kartu,'sm'):'')+'</div></div>';
+ return h;
+}
+const rabFind=id=>{for(const c of (S.cards||[])){const o=(c.so||[]).find(x=>x.ID_SO===id);if(o)return {c,o,r:o.rab};if(c.ID_Kartu===id)return {c,o:null,r:c.rabDraft};}for(const b of (S.pembelian||[]))if(b.id===id)return {c:null,o:{ID_SO:id},r:b.rab};const q=(S.rabAntre||[]).find(x=>x.id===id);if(q)return {c:null,o:{ID_SO:id},r:q};return null;};
+const rabRow=(x={})=>(x.grup?'<div class="mute">Kelompok: '+e(x.grup)+'</div>':'')+'<div class="brg" data-rb><div class="bg">'+inp('Item','',x.nama||'',{x:'data-k="nama"'})+'<label class="f">Spesifikasi / merk<textarea data-k="tipe" rows="1">'+e(x.tipe||'')+'</textarea></label>'+inp('Qty','',x.jumlah??'',{t:'number',x:'data-k="jumlah" step="any" min="0.01"'})+inp('Satuan','',x.satuan||'unit',{x:'data-k="satuan"'})+(isTek()?'':money('Harga satuan RAB','',x.harga??'',false).replace('name=""','data-k="harga"'))+'<label class="f">Kategori<select data-k="kategori"><option '+(x.kategori!=='Jasa'?'selected':'')+'>Barang</option><option '+(x.kategori==='Jasa'?'selected':'')+'>Jasa</option></select></label>'+inp('Catatan','',x.catatan||'',{x:'data-k="catatan"'})+'<input type="hidden" data-k="grup" value="'+e(x.grup||'')+'"></div>'+btn('rbdel','Hapus baris','','sm bad')+'</div>';
+const rabRowsHtml=l=>'<div id="rRB">'+(l&&l.length?l:[{}]).map(rabRow).join('')+'</div><div class="row">'+btn('rbadd','+ Tambah baris','','sm')+'</div>';
+const rabGet=f=>rowsOf(f,'[data-rb]').filter(x=>x.nama).map(x=>{if(x.harga!==undefined)x.harga=String(x.harga).replace(/[^\d]/g,'');return x;});
+function rabReview(id,file,list,cara){
+ const f0=rabFind(id);const tek=isTek();
+ form('Periksa hasil baca RAB','<div class="note w">Hasil baca otomatis dari file RAB. Periksa dan koreksi bila perlu sebelum disimpan.'+(f0&&f0.o?' Menyimpan akan mengubah status menjadi Menunggu ACC Teknis.':'')+'</div>'+(f0&&f0.r&&f0.r.barang.length?chips('Cara simpan','cara',['Ganti','Tambahkan'],cara||'Ganti'):'')+rabRowsHtml(list),
+ async(v,f)=>{let l=rabGet(f);need(l.length,'Daftar RAB kosong.');if(v.cara==='Tambahkan'&&f0&&f0.r)l=f0.r.barang.map(x=>({nama:x.nama,tipe:x.tipe,jumlah:x.jumlah,satuan:x.satuan,harga:x.harga,catatan:x.catatan,kategori:x.kategori,grup:x.grup})).concat(l);await save('simpanRab',{id,file:file||'',barang:l},r=>r.draft?'Draf RAB tersimpan ('+r.jumlah+' baris).':'RAB tersimpan, menunggu ACC Teknis.');},'Simpan RAB',{wide:true});
+}
+/* Pelacak langkah */
+function alurSteps(c){
+ const s=actS(c)||(c.sph||[]).slice(-1)[0],o=(c.so||[])[0],sv=doneSv(c),ts=c.Tanpa_Survei_Status;
+ const steps=[];const add=(n,st,w)=>steps.push({n,st,w});
+ add('Lead','done','');
+ const svDone=sv||ts==='Disetujui';
+ add(ts&&!sv?'Tanpa Survei (ACC)':'Survei',svDone?'done':(c.Tahap==='Lead'||c.Tahap==='Follow up'?'cur':'cur'),ts==='Diajukan'?'SPV Teknis / Manajer':(!svDone?'Sales':''));
+ let sphSt='todo',sphW='';
+ if(s){if(['Siap kirim','Terkirim','Disetujui klien','SO dibuat'].includes(s.Status))sphSt='done';else sphSt='cur';
+  if(s.Status==='Dalam pemeriksaan'){const w=[];if(s.Cek_Harga==='Antre')w.push('Finance (HPP)');else if(s.Cek_Harga==='Menunggu')w.push('Manajer (margin)');if(s.Cek_Diskon==='Menunggu')w.push('Manajer (diskon)');if(s.Cek_RAB==='Menunggu')w.push('SPV Teknis (ACC RAB)');if(s.fee&&s.fee.status==='Menunggu')w.push('Manajer (fee)');sphW=w.join(', ')||'Pemeriksa';}
+  else if(['Perlu revisi','Ditolak','Revisi klien'].includes(s.Status))sphW='Sales (revisi)';else if(s.Status==='Siap kirim')sphW='Sales (kirim)';else if(s.Status==='Terkirim')sphW='Sales (hasil klien)';
+ }
+ add('SPH (HPP/Fee ACC)',sphSt,sphW);
+ add('Deal: PO/SS bukti',o?'done':(s&&s.Status==='Disetujui klien'?'cur':'todo'),!o&&s&&s.Status==='Disetujui klien'?'Sales (buat SO/WO)':'');
+ add('SO/WO',o?'done':'todo','');
+ const r=o?o.rab:c.rabDraft;
+ add('RAB upload',r&&!r.draft?'done':(o?'cur':'todo'),o&&(!r||r.draft)?'Sales / Manajer / Finance / Procurement':'');
+ add('ACC Teknis RAB (Huda)',r&&r.status==='ACC'?'done':(r&&!r.draft?'cur':'todo'),r&&!r.draft&&r.status!=='ACC'?(r.status==='Revisi'?'Manajer / Finance / Procurement (perbaiki RAB)':'SPV Teknis / Manajer'):'');
+ const pb=o?o.statusBeli:'';
+ add('Pembelian',pb==='Barang datang'?'done':(o&&r&&r.status==='ACC'?'cur':'todo'),o&&r&&r.status==='ACC'&&pb!=='Barang datang'?'Procurement'+(pb?' ('+pb+')':''):'');
+ add('Instalasi/BAST',pb==='Barang datang'?'cur':'todo','');
+ let lastDone=-1;steps.forEach((x,i)=>{if(x.st==='done')lastDone=i;});
+ steps.forEach((x,i)=>{if(i<lastDone&&x.st!=='done'){x.st='done';x.w='';}});
+ if(!steps.some(x=>x.st==='cur')&&lastDone+1<steps.length&&c.Status!=='Lost')steps[lastDone+1].st='cur';
+ let curI=steps.findIndex(x=>x.st==='cur');if(c.Status==='Lost')steps.forEach(x=>{if(x.st==='cur')x.st='todo';});
+ return '<div class="alur" data-alur style="border:1px solid #d9e0ea;border-radius:10px;padding:8px 10px;margin:10px 0"><h3>Alur project</h3><div class="steps" style="flex-wrap:wrap">'+steps.map((x,i)=>'<span class="'+(x.st==='done'?'done':x.st==='cur'?'cur':'')+'" title="'+e(x.w)+'">'+(i+1)+'. '+e(x.n)+'</span>').join('')+'</div>'+(curI>=0?'<p class="mb"><b>Langkah saat ini:</b> '+e(steps[curI].n)+(steps[curI].w?' · <b>Menunggu:</b> '+e(steps[curI].w):'')+'</p>':'')+'</div>';
+}
+const vCard128=vCard;
+vCard=function(c){let h=vCard128(c);try{const al=alurSteps(c);h=h.replace('<div class="steps">',al+'<div class="steps" style="display:none">');let rb='';(c.so||[]).forEach(o=>{rb+=rabSection(c,o);});if(!(c.so||[]).length&&(c.rabDraft||isSales()||rabEditRole()))rb+=rabSection(c,null);h+=rb;}catch(x){console.error(x);}return h;};
+/* Perlu Tindakan Saya */
+function todoList(){
+ const t=[],role=S.user.role,C=S.cards||[];
+ const push=(j,k,id,ket)=>t.push({j,k,id,ket});
+ if(role==='SALES'||role==='MANAJER')C.forEach(c=>{if(c.Status==='Lost')return;const s=actS(c),o=(c.so||[])[0];
+  if(role==='SALES'&&waitAcc(c))push('Terima lead', 'open',c.ID_Kartu,c.Nama);
+  if(s&&role==='SALES'&&['Perlu revisi','Ditolak','Revisi klien'].includes(s.Status))push('Revisi SPH','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
+  if(s&&role==='SALES'&&s.Status==='Siap kirim')push('Kirim SPH ke klien','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
+  if(s&&role==='SALES'&&s.Status==='Terkirim')push('Catat hasil klien','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
+  if(s&&role==='SALES'&&s.Status==='Disetujui klien')push('Buat SO/WO (PO / SS bukti)','open',c.ID_Kartu,c.Nama);
+  if(o&&!o.rab)push('Upload RAB untuk SO/WO','open',c.ID_Kartu,c.Nama+' · '+o.No_SO);
+  if(o&&o.rab&&o.rab.status==='Revisi')push('Perbaiki RAB (revisi teknis)','open',c.ID_Kartu,c.Nama+' · '+o.No_SO);
+ });
+ if(role==='SPV_TEKNIS'||role==='MANAJER'){
+  (S.antrian||[]).forEach(q=>{if(role==='SPV_TEKNIS')push('ACC RAB SPH','rab',q.id,q.klien+' · '+q.no);});
+  (S.tanpaSurvei||[]).forEach(q=>push('ACC Tanpa Survei','open',q.id,q.klien));
+  (S.rabAntre||[]).forEach(q=>push('ACC Teknis RAB SO/WO','rabso',q.id,q.klien+' · '+q.no));
+ }
+ if(role==='MANAJER'){(S.feeAntre||[]).forEach(q=>push('ACC Fee perantara','approve',q.id,q.klien+' · '+q.no));
+  C.forEach(c=>{const s=actS(c);if(s&&s.Status==='Dalam pemeriksaan'&&(s.Cek_Harga==='Menunggu'||s.Cek_Diskon==='Menunggu'))push('Putuskan margin/diskon SPH','approve',s.ID_SPH,c.Nama+' · '+s.No_SPH);});}
+ if(role==='FINANCE'||role==='FINANCE_PROCUREMENT')(S.sph||[]).forEach(s=>{if(s.Cek_Harga==='Antre')push('Isi HPP','approve',s.ID_SPH,(s.klien||'')+' · '+s.No_SPH);});
+ if(['PROCUREMENT','FINANCE_PROCUREMENT','MANAJER'].includes(role))(S.pembelian||[]).forEach(b=>{if(b.status==='Barang datang')return;if(b.rab&&b.rab.status!=='ACC'){push('Pembelian menunggu ACC Teknis RAB','buka',b.id,b.klien+' · '+b.no);return;}if(!b.rab)push('RAB belum diunggah ke SO/WO','buka',b.id,b.klien+' · '+b.no);else push('Proses pembelian','buka',b.id,b.klien+' · '+b.no+' · '+b.status);});
+ return t;
+}
+function todoCard(){const t=todoList();const grp={};t.forEach(x=>(grp[x.j]=grp[x.j]||[]).push(x));
+ return '<div class="card" data-todo><div class="row between mb"><h3 style="margin:0">Perlu Tindakan Saya</h3>'+badge(String(t.length),t.length?'b-o':'b-g')+'</div>'+(t.length?Object.keys(grp).map(k=>'<details open><summary><b>'+e(k)+'</b> ('+grp[k].length+')</summary>'+grp[k].map(x=>'<div class="gate"><span>'+e(x.ket)+'</span>'+(x.k==='approve'||x.k==='rab'?'':btn(x.k==='rabso'?'rabsov':x.k==='buka'?'bopen':'open','Buka',x.id,'sm'))+'</div>').join('')+'</details>').join(''):'<p class="mute">Tidak ada tindakan yang menunggu Anda.</p>')+'</div>';
+}
+['today','summary','rab','beli','approve','queue','dp'].forEach(k=>{const f=VIEWS[k];if(typeof f==='function')VIEWS[k]=function(){let h=f.apply(this,arguments);try{h=todoCard()+h;}catch(x){}return h;};});
+const rabAntreHtml=()=>{const l=S.rabAntre||[];if(!l.length)return '';return '<div class="card"><h3>ACC Teknis RAB SO/WO ('+l.length+')</h3>'+l.map(q=>'<div class="tl"><b>'+e(q.klien)+'</b> <span class="mono">'+e(q.no)+'</span><div class="mute">Diunggah '+e(q.oleh)+' · '+e(wkt(q.pada))+'</div>'+rabTable(q)+'<div class="row mt">'+btn('rabsoacc','ACC RAB',q.id+'|ACC','sm ok')+btn('rabsoacc','Revisi',q.id+'|Revisi','sm bad')+'</div></div>').join('')+'</div>';};
+const vRab128=vRab;vRab=function(){return rabAntreHtml()+vRab128();};VIEWS.rab=function(){let h=vRab();try{h=todoCard()+h;}catch(x){}return h;};
+const bDetail128=bDetail;
+bDetail=function(b){let h=bDetail128(b);if(b.rab){const r=b.rab;const lock=r.status!=='ACC';let x='<div class="card" data-rabbeli><div class="row between mb"><h3 style="margin:0">RAB SO/WO (daftar belanja)</h3>'+rabStatusBadge(r.status)+'</div>'+(lock?'<div class="note w">Pembelian dari baris RAB dapat dimulai setelah ACC Teknis.</div>':'<div class="note g">RAB sudah di-ACC Teknis. Daftar belanja dibuat otomatis dari baris barang (jasa tidak masuk belanja).</div>')+rabCek(r)+rabTable(r,{beli:true,so:b.id,canBeli:!lock})+(r.file?'<div class="mt">File RAB: '+fileBtn(r.file)+'</div>':'')+'<div class="row mt">'+(rabEditRole()?btn('rabup','Ganti / unggah ulang RAB',b.id,'sm'):'')+'</div></div>';h=x+h;}else h='<div class="card"><h3>RAB SO/WO</h3><p class="mute">Belum ada RAB pada SO/WO ini. Daftar barang di bawah berasal dari SPH (cadangan).</p>'+(rabEditRole()?btn('rabup','Upload RAB',b.id,'pri sm'):'')+'</div>'+h;return h;};
+Object.assign(A,{
+ rabup:id=>{const x=rabFind(id);form('Upload RAB','<p class="mute mb">Unggah file RAB (Excel .xlsx, CSV, atau PDF). Semua baris dibaca otomatis: item, spesifikasi/merk, qty, satuan, harga RAB, catatan. Anda dapat mengoreksi sebelum menyimpan.</p><label class="f">File RAB<input type="file" accept=".xlsx,.xls,.csv,application/pdf,.pdf" data-rabf></label>',async(v,f)=>{const fl=f.querySelector('[data-rabf]').files[0];need(fl,'Pilih file RAB.');const cid=x&&x.c?x.c.ID_Kartu:(x&&x.o&&x.o.ID_Kartu)||null;const kartu=cid||((S.pembelian||[]).find(b=>b.id===id)||{}).kartu;need(kartu,'Kartu project tidak ditemukan.');const rr=await api('uploadRab',{id:kartu,name:fl.name,mime:fl.type||(/\.csv$/i.test(fl.name)?'text/csv':''),data:await b64(fl)});const r=rr.result||rr;if(!r.barang.length)toast('Baris RAB tidak terbaca otomatis. Isi manual di bawah.');rabReview(id,r.id,r.barang);return 'keep';},'Baca RAB');},
+ rabedit:id=>{const x=rabFind(id);rabReview(id,x&&x.r&&x.r.file?x.r.file.id:'',x&&x.r?x.r.barang:[]);},
+ rabsov:id=>{const q=(S.rabAntre||[]).find(x=>x.id===id);if(!q)return;form('RAB '+q.no+' · '+q.klien,rabTable(q)+(isTek()||isM()?'<div class="row mt">'+btn('rabsoacc','ACC RAB',q.id+'|ACC','ok')+btn('rabsoacc','Revisi',q.id+'|Revisi','bad')+'</div>':''),async()=>{},'Tutup',{wide:true});},
+ rabsoacc:arg=>{const [id,k]=pair(arg);form(k==='ACC'?'ACC RAB SO/WO':'Minta revisi RAB',ta(k==='ACC'?'Catatan (opsional)':'Catatan revisi','catatan'),async v=>{need(k==='ACC'||v.catatan,'Catatan revisi wajib diisi.');await save('putusRabSo',{id,keputusan:k,catatan:v.catatan},'Keputusan RAB tersimpan.');},'Simpan');},
+ rbadd:()=>{const b=document.querySelector('#rRB');if(b)b.insertAdjacentHTML('beforeend',rabRow());},
+ rbdel:function(){}
+});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a=rbdel]');if(b){ev.preventDefault();const r=b.closest('[data-rb]');if(r)r.remove();}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.matches&&t.matches('[data-a=rabcek]')){const [id,i]=pair(t.dataset.v);try{await save('tandaiRabDibeli',{id,idx:Number(i),dibeli:t.checked},t.checked?'Ditandai dibeli.':'Tanda dibeli dibatalkan.');render();}catch(er){toast(er.message);t.checked=!t.checked;}}});
+
+/* ===== v1.2.8: checklist Planning log harian ===== */
+const planSplitC=t=>String(t||'').split(/\r?\n|;/).map(x=>x.replace(/^\s*(?:[-–—*•·▪●>]|\d{1,2}[.)]|[a-zA-Z][.)])\s*/,'').trim()).filter(x=>x&&!/^(tidak ada|tdk ada|-|nihil)\.?$/i.test(x)).slice(0,30);
+const planItemH=(x,i)=>'<div class="tl" data-pi><input type="text" data-pk="teks" value="'+e(x.teks||'')+'" aria-label="Item planning" style="width:100%"><div class="chips mt" data-pstat="'+(x.status||'')+'"><button type="button" class="chip '+(x.status==='Tercapai'?'on':'')+'" data-a="pstat" data-v="Tercapai">Tercapai</button><button type="button" class="chip '+(x.status==='Tidak tercapai'?'on':'')+'" data-a="pstat" data-v="Tidak tercapai">Tidak tercapai</button><button type="button" class="chip" data-a="pidel">Hapus</button></div><label class="f mt" data-pwhy '+(x.status==='Tidak tercapai'?'':'hidden')+'>Kenapa?<textarea data-pk="alasan" rows="1">'+e(x.alasan||'')+'</textarea></label></div>';
+const planBoxH=(items,dari,saved)=>'<div class="planbox" data-planbox style="background:#f6f8fb;border:1px solid #d9e0ea;border-radius:10px;padding:8px 10px;margin-bottom:10px"><h3>Checklist Planning'+(dari?' dari log '+tgl(dari):'')+'</h3><p class="mute mb">Tandai setiap item: Tercapai atau Tidak tercapai. Item boleh diubah, dihapus, atau ditambah.</p><div data-plist>'+(saved||items.map(t=>({teks:t}))).map(planItemH).join('')+'</div><div class="row">'+btn('piadd','+ Tambah item','','sm')+'</div></div>';
+const planRead=box=>[...box.querySelectorAll('[data-pi]')].map(r=>({teks:r.querySelector('[data-pk=teks]').value.trim(),status:r.querySelector('[data-pstat]').dataset.pstat||'',alasan:(r.querySelector('[data-pk=alasan]')||{}).value||''})).filter(x=>x.teks);
+const planCheck=l=>{l.forEach(x=>{need(x.status,'Tandai "'+x.teks+'": Tercapai atau Tidak tercapai.');need(x.status!=='Tidak tercapai'||x.alasan.trim(),'Isi "Kenapa?" untuk "'+x.teks+'".');});};
+const vLog128=vLog;
+vLog=function(){let h=vLog128();if(isM()||!S.logHari)return h;return h;};
+/* sisipkan checklist ke form log baru */
+const planInjectNew=()=>{if(!S||!S.logHari||isM())return;document.querySelectorAll('form[data-form=log]').forEach(f=>{if(f.querySelector('[data-planbox]'))return;const d=S.logHari.find(x=>x.tanggal===f.dataset.v);if(d&&d.planning&&d.planning.length)f.insertAdjacentHTML('afterbegin',planBoxH(d.planning,d.planningDari));});};
+const planSummary=l=>l.checklist&&l.checklist.length?'<div class="mt"><b>Checklist planning: '+e(l.planTercapai)+'/'+e(l.planTotal)+' tercapai ('+e(l.planPersen)+'%)</b>'+l.checklist.map(x=>'<div class="mute">'+(x.status==='Tercapai'?'✔ ':'✘ ')+e(x.teks)+(x.alasan?' — Kenapa: '+e(x.alasan):'')+'</div>').join('')+'</div>':'';
+const logCard128=logCard;
+logCard=function(l){const h=logCard128(l);const sm=planSummary(l);if(!sm)return h;const i=h.lastIndexOf('<div class="row">');return i>0?h.slice(0,i)+sm+h.slice(i):h+sm;};
+const planEvalH=()=>{const pe=S.planningEval;if(!isM()||!pe)return '';const h=pe.harian,w=pe.mingguan;return '<div class="card" data-planeval><h3>Ketercapaian Planning (Log Harian)</h3>'+(h.length?'<h4>Per minggu</h4><div class="tw"><table><tr><th>Nama</th><th>Minggu mulai</th><th class="n">Tercapai</th><th class="n">%</th></tr>'+w.map(x=>'<tr><td>'+e(x.nama)+'</td><td>'+tgl(x.minggu)+'</td><td class="n">'+x.tercapai+'/'+x.total+'</td><td class="n"><b>'+x.persen+'%</b></td></tr>').join('')+'</table></div><h4 class="mt">Per hari</h4><div class="tw"><table><tr><th>Tanggal</th><th>Nama</th><th class="n">Tercapai</th><th class="n">%</th></tr>'+h.slice(0,60).map(x=>'<tr><td>'+tgl(x.tanggal)+'</td><td>'+e(x.nama)+'</td><td class="n">'+x.tercapai+'/'+x.total+'</td><td class="n"><b>'+x.persen+'%</b></td></tr>').join('')+'</table></div>':'<p class="mute">Belum ada checklist planning yang diisi.</p>')+'</div>';};
+['log','team'].forEach(k=>{const f=VIEWS[k];if(f)VIEWS[k]=function(){let h=f.apply(this,arguments);try{if(isM())h+=planEvalH();}catch(x){}return h;};});
+const renderPlan=()=>{planInjectNew();document.querySelectorAll('main .card').forEach(()=>{});};
+
+const render128=render;
+render=function(){render128();try{planInjectNew();if(view.page==='log'&&!isM()){const cards=[...document.querySelectorAll('main .card')];} }catch(x){console.error(x);}};
+const save128p=save;
+save=async function(action,payload,msg,requestId){
+ if(action==='saveLog'&&payload){const f=payload.id?document.querySelector('#dlgBody form'):document.querySelector('form[data-form=log][data-v="'+payload.tanggal+'"]');const box=f&&f.querySelector('[data-planbox]');if(box){const l=planRead(box);planCheck(l);payload.checklist=l;}}
+ return save128p(action,payload,msg,requestId);
+};
+const elog128=A.elog;
+A.elog=id=>{elog128(id);const l=S.logs.find(x=>x.ID_Log===id);const f=document.querySelector('#dlgBody form');if(!f||!l)return;const saved=l.checklist&&l.checklist.length?l.checklist:null;if(saved||(l.planning&&l.planning.length))f.insertAdjacentHTML('afterbegin',planBoxH(l.planning||[],l.planningDari,saved));};
+Object.assign(A,{
+ pstat:function(v){},
+ piadd:function(){},
+ pidel:function(){}
+});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a=pstat],[data-a=piadd],[data-a=pidel]');if(!b)return;ev.preventDefault();
+ if(b.dataset.a==='pstat'){const c=b.parentElement;c.dataset.pstat=b.dataset.v;c.querySelectorAll('.chip').forEach(x=>{if(x.dataset.a==='pstat')x.classList.toggle('on',x===b);});const w=b.closest('[data-pi]').querySelector('[data-pwhy]');if(w)w.hidden=b.dataset.v!=='Tidak tercapai';}
+ else if(b.dataset.a==='piadd'){const l=b.closest('[data-planbox]').querySelector('[data-plist]');l.insertAdjacentHTML('beforeend',planItemH({}));}
+ else {const r=b.closest('[data-pi]');if(r)r.remove();}
 });
 </script>
 </body>
