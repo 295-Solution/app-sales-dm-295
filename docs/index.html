@@ -247,7 +247,7 @@ th,td{overflow-wrap:normal;word-break:normal}td:first-child{white-space:nowrap}
 
 'use strict';
 const API_URL = 'https://script.google.com/macros/s/AKfycby_SBIdJJ3HQVVARNF7ahG8fykjlKCYnetkfr1GYRKCmvTOSwS2uBVnOegK8K_1Ofve/exec';
-const BUILD='v1.2.8-sales-dm-20270102';
+const BUILD='v1.2.9-sales-dm-20270102';
 const K_SESS='salesdm295.session',K_CACHE='salesdm295.cache',K_VIEW='salesdm295.view';
 const $=id=>document.getElementById(id);
 const ROLE={SALES:'Sales',DM:'Digital Marketing',FINANCE:'Finance',MANAJER:'Manajer',SPV_TEKNIS:'SPV Teknis',PROCUREMENT:'Procurement',FINANCE_PROCUREMENT:'Finance & Procurement'};
@@ -273,9 +273,9 @@ rab:'<path d="M8 4h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 
 const ico=(d,cls='ico')=>'<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const MENU={SALES:[['today','Hari Ini','today'],['cards','Customer','cards'],['log','Log Harian','log'],['so','Riwayat SO/WO','so']],
 DM:[['quick','Lead Cepat','quick'],['leads','Daftar Lead','leads'],['deals','Pantau Deal','deals'],['log','Log Harian DM','log']],
-FINANCE:[['queue','Antrean HPP','queue'],['checked','SPH Diperiksa','checked'],['dp','DP Pembelian','dp'],['master','Master HPP','master']],
+FINANCE:[['checked','HPP & Margin SPH','checked'],['dp','DP Pembelian','dp'],['master','Master HPP','master']],
 PROCUREMENT:[['beli','Pembelian','beli']],
-FINANCE_PROCUREMENT:[['so','Riwayat SO/WO','so'],['beli','Pembelian','beli'],['queue','Antrean HPP','queue'],['checked','SPH Diperiksa','checked'],['dp','DP Pembelian','dp'],['master','Master HPP','master']],
+FINANCE_PROCUREMENT:[['so','Riwayat SO/WO','so'],['beli','Pembelian','beli'],['checked','HPP & Margin SPH','checked'],['dp','DP Pembelian','dp'],['master','Master HPP','master']],
 MANAJER:[['summary','Ringkasan','summary'],['cards','Semua Customer','cards'],['approve','Persetujuan','approve'],['beli','Pembelian','beli'],['team','Log Harian Tim','team'],['settings','Pengaturan','settings']],
 SPV_TEKNIS:[['rab','Antrean ACC RAB','rab']]};
 let S=null,sess=null,view={page:'',card:''},F={},busy=false,filesCache={},seqLoad=0;
@@ -393,7 +393,7 @@ function nextStep(c){
  if(!doneSv(c))return ['svf','Lanjut: Isi survei ringkas',c.ID_Kartu];
  return ['sphf','Lanjut: Ajukan SPH',c.ID_Kartu];
 }
-function waiting(s){const w=[];if(s.Cek_Harga==='Antre')w.push('Finance');if(s.Cek_Harga==='Menunggu'||s.Cek_Diskon==='Menunggu')w.push('Manajer');if(s.Cek_RAB==='Menunggu')w.push('SPV Teknis');return w.join(', ');}
+function waiting(s){const w=[];if(s.Cek_Harga==='Antre')w.push('Sales (HPP real)');if(s.Cek_Harga==='Menunggu'||s.Cek_Diskon==='Menunggu')w.push('Manajer');if(s.Cek_RAB==='Menunggu')w.push('SPV Teknis');return w.join(', ');}
 function item(c,extra){
  return `<button class="item" data-a="open" data-v="${e(c.ID_Kartu)}"><div class="row between"><b>${e(c.Nama)}</b><span class="row">${badge(c.Tahap)}${badge(c.Status)}</span></div><div class="mute">${e(pn(c.Kode_Produk))} · <span class="mono">${e(c.Customer_ID||c.Kode_Lead)}</span>${isM()?' · '+e(c.Nama_Sales||'Belum diambil'):''}</div>${extra?`<div style="font-size:13.5px;margin-top:3px">${extra}</div>`:''}</button>`;
 }
@@ -428,7 +428,7 @@ const dirapikan=d=>d?'Dirapikan oleh '+d.split(' | ')[0]+', '+wkt(d.split(' | ')
 const paketT=s=>s.paket.map(p=>p.nama+' × '+p.jumlah+' '+(p.satuan||'')).join(', ');
 function gates(s,fin){
  const g=(l,v,t)=>`<div class="gate"><span>${e(l)}</span>${badge(t||v,COL[v])}</div>`;
- return g(fin?'HPP & margin':'Pemeriksaan harga',s.Cek_Harga,s.Cek_Harga==='Antre'?'Menunggu Finance':s.Cek_Harga==='Menunggu'?'Menunggu Manajer':s.Cek_Harga)+g('Diskon'+(s.Level_Diskon?' ('+s.Level_Diskon+')':''),s.Cek_Diskon,s.Cek_Diskon==='Aman'?'Tanpa persetujuan':s.Cek_Diskon)+g('ACC teknis RAB',s.Cek_RAB);
+ return g(fin?'HPP & margin':'Pemeriksaan harga',s.Cek_Harga,s.Cek_Harga==='Antre'?'Menunggu HPP dari Sales':s.Cek_Harga==='Menunggu'?'Menunggu Manajer':s.Cek_Harga)+g('Diskon'+(s.Level_Diskon?' ('+s.Level_Diskon+')':''),s.Cek_Diskon,s.Cek_Diskon==='Aman'?'Tanpa persetujuan':s.Cek_Diskon)+g('ACC teknis RAB',s.Cek_RAB);
 }
 const finRows=s=>[['HPP',s.hpp?rp(s.hpp.Total_HPP)+(s.hpp.Sumber==='Sales'?' (diisi Sales)':''):'Belum diisi'],['Margin',s.hpp?s.hpp.Margin_Persen+'% ('+s.hpp.Sumber+')':''],['Diisi oleh',s.hpp?s.hpp.Diisi_Oleh:''],['Catatan internal',s.hpp?s.hpp.Catatan:'']];
 const salesBadge=s=>s.hpp&&s.hpp.Sumber==='Sales'?badge('Diisi Sales','b-b'):'';
@@ -515,11 +515,11 @@ function vDeals(){
 }
 const svDet=v=>v?`<details><summary>Hasil survei ${e(v.No_Survei)}</summary><div class="detailc">${v.Perlu_SPV==='Ya'?'<div class="note w">Survei ini ditandai perlu pendampingan SPV.</div>':''}${kv(svRows(v))}${photos(v.foto)}${v.lampiran.map(f=>'<div>'+fileBtn(f)+'</div>').join('')}<div class="row mt">${svBtns(v)}</div></div></details>`:'<p class="mute mt">Tanpa survei.</p>';
 const qS=()=>S.sph.filter(s=>s.Status==='Dalam pemeriksaan'&&s.Cek_Harga==='Antre').reverse();
-const finCard=(s,q)=>`<div class="card"><div class="row between mb"><div><b>${e(s.klien)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)} · ${e(pn(s.Kode_Produk))}</div></div><span class="row">${salesBadge(s)}${badge(s.Status)}</span></div>${sphBody(s,true)}<div class="mt">${units(s.barang||s.unit)}</div>${svDet(s.survei)}<div class="row mt">${s.Status==='SO dibuat'?soPdfBtn((bAll().find(b=>b.noSph===s.No_SPH)||{}).id):''}${q?btn('hpp','Isi HPP',s.ID_SPH,'pri big'):['Dalam pemeriksaan','Siap kirim'].includes(s.Status)?btn('hpp','Koreksi HPP',s.ID_SPH,'sm'):''}</div></div>`;
+const finCard=(s,q)=>`<div class="card"><div class="row between mb"><div><b>${e(s.klien)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)} · ${e(pn(s.Kode_Produk))}</div></div><span class="row">${salesBadge(s)}${badge(s.Status)}</span></div>${sphBody(s,true)}<div class="mt">${units(s.barang||s.unit)}</div>${svDet(s.survei)}<div class="row mt">${s.Status==='SO dibuat'?soPdfBtn((bAll().find(b=>b.noSph===s.No_SPH)||{}).id):''}${isM()&&['Dalam pemeriksaan','Siap kirim'].includes(s.Status)?btn('hpp',s.hpp?'Koreksi HPP':'Isi HPP',s.ID_SPH,'sm'):''}</div></div>`;
 const vQueue=()=>head('Antrean HPP')+(qS().length?'<div class="grid two">'+qS().map(s=>finCard(s,true)).join('')+'</div>':empty('Tidak ada SPH yang menunggu HPP.'));
-const vChecked=()=>{const l=S.sph.filter(s=>s.hpp);return head('SPH Diperiksa')+(l.length?'<div class="grid two">'+l.map(s=>finCard(s)).join('')+'</div>':empty('Belum ada SPH yang diperiksa.'));};
+const vChecked=()=>{const l=S.sph.slice();return head('HPP & Margin SPH')+'<p class="mute mb">HPP real diisi oleh Sales. Finance dapat melihat HPP dan margin tanpa mengubahnya.</p>'+(l.length?'<div class="grid two">'+l.map(s=>finCard(s)).join('')+'</div>':empty('Belum ada SPH.'));};
 function masterH(){
- return '<div class="row between mb"><p class="mute">HPP paket × jumlah dipakai otomatis. Paket tanpa HPP masuk antrean.</p>'+btn('mpk','+ Tambah paket','','pri sm')+'</div>'+(S.masterHpp.length?S.masterHpp.map(m=>`<div class="card"><div class="row between"><div><b>${e(m.Nama_Paket)}</b> ${m.Aktif==='Tidak'?badge('Nonaktif'):''}<div class="mute">${e(pn(m.Kode_Produk))} · ${m.HPP_Satuan===''?'HPP belum diisi':rp(m.HPP_Satuan)+' / '+e(m.Satuan)}</div></div><div class="row">${btn('mpk','Ubah',m.ID_Paket,'sm')}${isM()?btn('adel','Hapus','Master_HPP|'+m.ID_Paket,'sm bad'):''}</div></div>${isiOf(m).length?`<details><summary>Isi paket (${isiOf(m).length} barang)</summary>${units(isiOf(m))}</details>`:'<p class="mute mt">Isi paket belum diatur.</p>'}`).join(''):empty('Master HPP masih kosong. Semua SPH akan masuk antrean HPP.'));
+ return '<div class="row between mb"><p class="mute">HPP paket sebagai referensi. HPP real SPH diisi oleh Sales saat mengajukan atau merevisi SPH.</p>'+btn('mpk','+ Tambah paket','','pri sm')+'</div>'+(S.masterHpp.length?S.masterHpp.map(m=>`<div class="card"><div class="row between"><div><b>${e(m.Nama_Paket)}</b> ${m.Aktif==='Tidak'?badge('Nonaktif'):''}<div class="mute">${e(pn(m.Kode_Produk))} · ${m.HPP_Satuan===''?'HPP belum diisi':rp(m.HPP_Satuan)+' / '+e(m.Satuan)}</div></div><div class="row">${btn('mpk','Ubah',m.ID_Paket,'sm')}${isM()?btn('adel','Hapus','Master_HPP|'+m.ID_Paket,'sm bad'):''}</div></div>${isiOf(m).length?`<details><summary>Isi paket (${isiOf(m).length} barang)</summary>${units(isiOf(m))}</details>`:'<p class="mute mt">Isi paket belum diatur.</p>'}`).join(''):empty('Master HPP masih kosong.'));
 }
 function vRab(){
  return head('Antrean ACC RAB')+(S.antrian.length?'<div class="grid two">'+S.antrian.map(q=>`<div class="card"><b>${e(q.klien)}</b> ${q.revisi?badge('Revisi '+q.revisi,'b-o'):''}<div class="mono">${e(q.no)}</div><div class="mute mb">${e(pn(q.produk))} · ${e(q.sales)} · ${wkt(q.diajukan)}</div>${q.survei?'<div class="mb">'+kv([['Kebutuhan',q.survei.Kebutuhan],['Catatan lokasi',q.survei.Catatan_Lokasi]])+'</div>':''}${q.survei&&q.survei.Perlu_SPV==='Ya'?'<div class="note w">Perlu pendampingan SPV '+e(q.survei.Pemicu)+'</div>':''}${units(q.unit)}${rapiBtns(q.id,q.bisaBaca)}${svDet(q.survei)}${q.riwayat.map(r=>`<div class="mute mt">Sebelumnya: ${e(r.Keputusan)} — ${e(r.Catatan)}</div>`).join('')}<div class="row mt">${rabBtns(q.id)}</div></div>`).join('')+'</div>':empty('Tidak ada RAB yang menunggu.'))
@@ -531,7 +531,7 @@ const needM=s=>s.Cek_Harga!=='Aman'&&s.Cek_Harga!=='Disetujui'||s.Cek_Diskon==='
 function vApprove(){
  const l=appr().sort((a,b)=>needM(b)-needM(a));
  return head('Persetujuan')+lebihWarn()+(l.length?'<div class="grid two">'+l.map(s=>`<div class="card"><div class="row between mb"><div><b>${e(s.c.Nama)}</b><div class="mono">${e(s.No_SPH)}</div><div class="mute">${e(s.Nama_Sales)}</div></div>${btn('open','Kartu',s.ID_Kartu,'sm')}</div>${salesBadge(s)?`<div class="mb">${salesBadge(s)}</div>`:''}${kv([['Nilai total',rp(s.Nilai_Total)],['Diskon',s.Diskon_Persen+'%'],['Paket',paketT(s)],...finRows(s)])}${fileBtn(s.file)}${gates(s,true)}
- <div class="row mt">${s.Cek_Harga==='Antre'?btn('hpp','Isi HPP',s.ID_SPH,'pri'):s.hpp&&inReviewS(s)?btn('hpp','Edit HPP',s.ID_SPH,'sm'):''}${s.Cek_Harga==='Menunggu'?btn('dec','Putuskan margin',s.ID_SPH+'|margin','pri'):''}${s.Cek_Diskon==='Menunggu'?btn('dec',s.Level_Diskon==='Mister'?'Catat keputusan Mister':'Putuskan diskon',s.ID_SPH+'|diskon','pri'):''}</div>
+ <div class="row mt">${isM()?(s.Cek_Harga==='Antre'?btn('hpp','Isi HPP',s.ID_SPH,'pri'):s.hpp&&inReviewS(s)?btn('hpp','Edit HPP',s.ID_SPH,'sm'):''):''}${s.Cek_Harga==='Menunggu'?btn('dec','Putuskan margin',s.ID_SPH+'|margin','pri'):''}${s.Cek_Diskon==='Menunggu'?btn('dec',s.Level_Diskon==='Mister'?'Catat keputusan Mister':'Putuskan diskon',s.ID_SPH+'|diskon','pri'):''}</div>
  ${s.Cek_RAB==='Menunggu'?'<details><summary>Lihat barang RAB</summary>'+units(s.barang||s.unit)+'<p class="mute mt">ACC teknis RAB dilakukan oleh SPV Teknis.</p></details>':''}</div>`).join('')+'</div>':empty('Tidak ada SPH yang menunggu persetujuan.'));
 }
 function vSummary(){
@@ -561,7 +561,7 @@ function vSettings(){
 const VIEWS={today:vToday,cards:vCards,log:vLog,so:vSo,quick:vQuick,leads:vLeads,deals:vDeals,queue:vQueue,checked:vChecked,master:()=>head('Master HPP')+masterH(),summary:vSummary,approve:vApprove,team:vTeam,settings:vSettings,rab:vRab,beli:()=>vBeli(),dp:()=>vDp()};
 function count(p){
  if(p==='today')return S.bebas.length+S.cards.filter(c=>waitAcc(c)||due(c)).length;
- if(p==='queue')return qS().length;if(p==='approve')return appr().filter(needM).length;if(p==='rab')return S.antrian.length;
+ if(p==='queue')return 0;if(p==='approve')return appr().filter(needM).length;if(p==='rab')return S.antrian.length;
  if(p==='beli')return bAll().filter(b=>isM()?b.status==='Menunggu DP'||perluCek(b):b.status==='Siap dibeli').length;if(p==='dp')return bAll().filter(b=>b.status==='Menunggu DP').length;
  if(p==='log')return S.logHari.some(d=>!d.libur&&!S.logs.some(l=>l.Tanggal===d.tanggal))?1:0;
  return 0;
@@ -709,18 +709,18 @@ function sphForm(id){
  const jenis=S.paket.length?(o.Jenis_SPH||'Standar'):'Khusus';
  const ub='<div id="rU">'+u0.map(rowU).join('')+'</div>'+btn('add','+ Tambah barang','U','sm');
  form(old?'Revisi SPH':'Ajukan SPH',fileIn(old?'Ganti file SPH (kosongkan bila tetap)':'File SPH (PDF, Excel, Word)')+money('Nilai total setelah diskon (Rp)','nilai',o.Nilai_Total||'')+inp('Diskon (%)','diskon',o.Diskon_Persen||0,{t:'number',x:'min="0" max="99" step="0.01"'})
- +(S.paket.length?chips('Jenis penawaran','jenis',['Standar','Khusus'],jenis)+'<div data-show="jenis=Standar"><div id="rP">'+(o.paket.length?o.paket:[{}]).map(rowP).join('')+'</div>'+btn('add','+ Tambah paket','P','sm mb')+'</div><div data-show="jenis=Khusus" class="mute mb">Proyek khusus diperiksa Finance sebelum dapat dikirim.</div>':'<input type="hidden" name="jenis" value="Khusus">')
+ +(S.paket.length?chips('Jenis penawaran','jenis',['Standar','Khusus'],jenis)+'<div data-show="jenis=Standar"><div id="rP">'+(o.paket.length?o.paket:[{}]).map(rowP).join('')+'</div>'+btn('add','+ Tambah paket','P','sm mb')+'</div><div data-show="jenis=Khusus" class="mute mb">Isi HPP real di bawah. SPH diperiksa SPV Teknis; Manajer hanya menyetujui bila diperlukan.</div>':'<input type="hidden" name="jenis" value="Khusus">')
  +(sv?'<div class="note g mt">Daftar barang diambil otomatis dari survei '+e(sv.No_Survei)+' atau isi paket.</div><details '+(o.Cek_RAB==='Revisi'?'open':'')+'><summary>Tambah barang lain (opsional)</summary><div class="detailc">'+ub+'</div></details>':'<div class="lbl mt mb">Daftar barang untuk pemeriksaan teknis (tanpa harga)</div>'+(S.paket.length?'<p class="mute mb" data-show="jenis=Standar">Boleh dikosongkan bila mengikuti paket.</p>':'')+ub+'<div class="mt">'+sel('Ada kondisi teknis khusus?','pemicu',S.opsi.pemicu,o.Pemicu||'',{ph:'Tidak ada'})+'</div>')
- +(isSales()?'<div class="mt"><div class="lbl">HPP real (opsional)</div><p class="mute mb">Isi jika HPP real sudah diketahui agar tidak tertahan di antrean Finance.'+'</p>'+money('Total HPP real (Rp)','hpp',old&&old.hppSales?old.hppSales.Total_HPP:'',false)+ta('Catatan HPP (opsional)','catatanHpp',old&&old.hppSales?old.hppSales.Catatan:'')+'</div>':'')
+ +'<div class="mt"><div class="lbl">HPP real (wajib)</div><p class="mute mb">Isi total HPP real untuk SPH ini, termasuk saat revisi.</p>'+money('Total HPP real (Rp)','hpp',old?(old.hpp?old.hpp.Total_HPP:old.hppSales?old.hppSales.Total_HPP:''):'',true)+ta('Catatan HPP (opsional)','catatanHpp',old&&old.hppSales?old.hppSales.Catatan:'')+'</div>'
 +'<div class="note mt" id="sphInfo" hidden></div>',
  async(v,f)=>{
-  need(old||f.querySelector('input[type=file]').files[0],'File SPH wajib diunggah.');need(Number(v.nilai)>=100000,'Nilai total minimal Rp 100.000.');
+  need(old||f.querySelector('input[type=file]').files[0],'File SPH wajib diunggah.');need(Number(String(v.hpp||'').replace(/[^0-9]/g,''))>0,'Total HPP real wajib diisi.');need(Number(v.nilai)>=100000,'Nilai total minimal Rp 100.000.');
   const paket=v.jenis==='Standar'?rowsOf(f,'[data-p]').filter(p=>p.id):[];need(v.jenis!=='Standar'||paket.length,'Pilih minimal satu paket.');
   let unit=rowsOf(f,'[data-u]').filter(u=>u.nama);
   if(!sv&&!unit.length&&paket.length)unit=paket.map(p=>({nama:S.paket.find(x=>x.id===p.id).nama,jumlah:p.jumlah,catatan:''}));
   need(sv||unit.length,'Isi minimal satu unit untuk pemeriksaan teknis.');
   need(sv||c.Tanpa_Survei_Status==='Disetujui'||(Number(v.nilai)<S.opsi.ambang&&!v.pemicu&&!mustSv(c)),'Survei wajib dilengkapi sebelum SPH ini (nilai Rp 50 juta ke atas, MCFA, multi produk, atau kondisi teknis khusus). Bila survei tidak memungkinkan, ajukan Tanpa Survei di kartu customer.');
-  need(v.skala,'Pilih Skala Project.');need(v.pajak,'Pilih Pajak (PPN) atau Non-Pajak.');await save('ajukanSph',{id:c.ID_Kartu,sphId:old?old.ID_SPH:'',file:await up(f),nilai:v.nilai,diskon:v.diskon||0,jenis:v.jenis,paket,unit,pemicu:v.pemicu||'',hpp:isSales()?(v.hpp||''):'',catatanHpp:isSales()?(v.catatanHpp||''):'',skala:v.skala||'',pajak:v.pajak||''},r=>'SPH '+r.kode+' diajukan.',ctx.rid);
+  need(v.skala,'Pilih Skala Project.');need(v.pajak,'Pilih Pajak (PPN) atau Non-Pajak.');await save('ajukanSph',{id:c.ID_Kartu,sphId:old?old.ID_SPH:'',file:await up(f),nilai:v.nilai,diskon:v.diskon||0,jenis:v.jenis,paket,unit,pemicu:v.pemicu||'',hpp:v.hpp||'',catatanHpp:v.catatanHpp||'',skala:v.skala||'',pajak:v.pajak||''},r=>'SPH '+r.kode+' diajukan.',ctx.rid);
  },'Ajukan SPH',ctx);
 }
 
@@ -925,9 +925,9 @@ const A={
   async(v,f)=>{const has=f.querySelector('input[type=file]').files[0];if(v.jenis==='PO/Kontrak'){need(v.noPo,'Nomor PO/kontrak wajib diisi.');need(has,'Berkas PO/kontrak wajib diunggah.');}else if(v.jenis==='SS WA/Email'){need(has,'Unggah screenshot WA atau email persetujuan klien.');need(v.catatan,'Catatan singkat wajib diisi untuk bukti SS WA/Email.');}else need(has||v.link,'Unggah bukti WA atau isi tautannya.');
    await save('buatSo',Object.assign(v,{id},await upBukti127(f,s.ID_Kartu,ctx,v.jenis),lingkupVals(v,f)),r=>'SO/WO '+r.kode+' dibuat.',ctx.rid);},'Buat SO/WO',Object.assign(ctx,{wide:true}));},
  hpps:id=>{const s=findS(id),h=s.hppSales;
-  form((h?'Ubah':'Isi')+' HPP real · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div><p class="mute mb">Isi total HPP real SPH ini. Bila HPP sudah diverifikasi Finance/Manajer, HPP tidak dapat diubah lagi oleh Sales.</p>'+money('Total HPP real (Rp)','hpp',h?h.Total_HPP:'')+ta('Catatan HPP (opsional)','catatan',h?h.Catatan:''),
+  form((h?'Ubah':'Isi')+' HPP real · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div><p class="mute mb">Isi total HPP real SPH ini. Bila Manajer sudah mengoreksi HPP, HPP tidak dapat diubah lagi oleh Sales.</p>'+money('Total HPP real (Rp)','hpp',h?h.Total_HPP:'')+ta('Catatan HPP (opsional)','catatan',h?h.Catatan:''),
   async v=>{need(v.hpp,'Isi total HPP real.');await save('isiHpp',{id,hpp:v.hpp,catatan:v.catatan||''},'HPP real disimpan.',dlgCtx.rid);},'Simpan HPP real');},
- hpp:id=>{const s=findS(id);form('Isi HPP · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div>'+money('Total HPP (Rp)','hpp',s.hpp?s.hpp.Total_HPP:'')+'<div class="note" id="mg" hidden></div>'+ta('Catatan internal (opsional)','catatan'),v=>save('isiHpp',Object.assign(v,{id}),'HPP disimpan.',dlgCtx.rid),'Simpan HPP',{nilai:s.Nilai_Total});},
+ hpp:id=>{if(!isM()){toast('HPP hanya dapat dikoreksi oleh Manajer.');return;}const s=findS(id);form('Isi HPP · '+s.No_SPH,kv([['Nilai total',rp(s.Nilai_Total)]])+'<div class="mb"></div>'+money('Total HPP (Rp)','hpp',s.hpp?s.hpp.Total_HPP:'')+'<div class="note" id="mg" hidden></div>'+ta('Catatan internal (opsional)','catatan'),v=>save('isiHpp',Object.assign(v,{id}),'HPP disimpan.',dlgCtx.rid),'Simpan HPP',{nilai:s.Nilai_Total});},
  dec:arg=>{const [id,jenis]=pair(arg),s=findS(id),mi=jenis==='diskon'&&s.Level_Diskon==='Mister';
   form(jenis==='diskon'?'Diskon '+s.Diskon_Persen+'%':'Persetujuan margin',kv([['SPH',s.No_SPH],['Nilai',rp(s.Nilai_Total)],['Margin',s.hpp?s.hpp.Margin_Persen+'%':'']])+'<div class="mb"></div>'+chips('Keputusan','keputusan',['Disetujui','Ditolak'],'')+(mi?'<div data-show="keputusan=Disetujui">'+chk('Mister sudah menyetujui diskon ini','misterSetuju')+'</div>':'')+ta(mi?'Catatan persetujuan Mister (wajib, mis. tanggal & media)':jenis==='margin'?'Catatan internal (tidak terlihat sales)':'Catatan (wajib bila ditolak)','catatan'),
   async v=>{need(v.keputusan,'Pilih keputusan.');await save('putuskan',Object.assign(v,{id,jenis}),'Keputusan disimpan.',dlgCtx.rid);});},
@@ -1267,10 +1267,10 @@ function alurSteps(c){
  add(ts&&!sv?'Tanpa Survei (ACC)':'Survei',svDone?'done':(c.Tahap==='Lead'||c.Tahap==='Follow up'?'cur':'cur'),ts==='Diajukan'?'SPV Teknis / Manajer':(!svDone?'Sales':''));
  let sphSt='todo',sphW='';
  if(s){if(['Siap kirim','Terkirim','Disetujui klien','SO dibuat'].includes(s.Status))sphSt='done';else sphSt='cur';
-  if(s.Status==='Dalam pemeriksaan'){const w=[];if(s.Cek_Harga==='Antre')w.push('Finance (HPP)');else if(s.Cek_Harga==='Menunggu')w.push('Manajer (margin)');if(s.Cek_Diskon==='Menunggu')w.push('Manajer (diskon)');if(s.Cek_RAB==='Menunggu')w.push('SPV Teknis (ACC RAB)');if(s.fee&&s.fee.status==='Menunggu')w.push('Manajer (fee)');sphW=w.join(', ')||'Pemeriksa';}
+  if(s.Status==='Dalam pemeriksaan'){const w=[];if(s.Cek_Harga==='Antre')w.push('Sales (isi HPP real)');else if(s.Cek_Harga==='Menunggu')w.push('Manajer (margin)');if(s.Cek_Diskon==='Menunggu')w.push('Manajer (diskon)');if(s.Cek_RAB==='Menunggu')w.push('SPV Teknis (ACC RAB)');if(s.fee&&s.fee.status==='Menunggu')w.push('Manajer (fee)');sphW=w.join(', ')||'Pemeriksa';}
   else if(['Perlu revisi','Ditolak','Revisi klien'].includes(s.Status))sphW='Sales (revisi)';else if(s.Status==='Siap kirim')sphW='Sales (kirim)';else if(s.Status==='Terkirim')sphW='Sales (hasil klien)';
  }
- add('SPH (HPP/Fee ACC)',sphSt,sphW);
+ add('SPH (pemeriksaan)',sphSt,sphW);
  add('Deal: PO/SS bukti',o?'done':(s&&s.Status==='Disetujui klien'?'cur':'todo'),!o&&s&&s.Status==='Disetujui klien'?'Sales (buat SO/WO)':'');
  add('SO/WO',o?'done':'todo','');
  const r=o?o.rab:c.rabDraft;
@@ -1294,6 +1294,7 @@ function todoList(){
  if(role==='SALES'||role==='MANAJER')C.forEach(c=>{if(c.Status==='Lost')return;const s=actS(c),o=(c.so||[])[0];
   if(role==='SALES'&&waitAcc(c))push('Terima lead', 'open',c.ID_Kartu,c.Nama);
   if(s&&role==='SALES'&&['Perlu revisi','Ditolak','Revisi klien'].includes(s.Status))push('Revisi SPH','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
+  if(s&&role==='SALES'&&s.Status==='Dalam pemeriksaan'&&s.Cek_Harga==='Antre')push('Isi HPP real','hpps',s.ID_SPH,c.Nama+' · '+s.No_SPH);
   if(s&&role==='SALES'&&s.Status==='Siap kirim')push('Kirim SPH ke klien','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
   if(s&&role==='SALES'&&s.Status==='Terkirim')push('Catat hasil klien','open',c.ID_Kartu,c.Nama+' · '+s.No_SPH);
   if(s&&role==='SALES'&&s.Status==='Disetujui klien')push('Buat SO/WO (PO / SS bukti)','open',c.ID_Kartu,c.Nama);
@@ -1307,14 +1308,13 @@ function todoList(){
  }
  if(role==='MANAJER'){(S.feeAntre||[]).forEach(q=>push('ACC Fee perantara','approve',q.id,q.klien+' · '+q.no));
   C.forEach(c=>{const s=actS(c);if(s&&s.Status==='Dalam pemeriksaan'&&(s.Cek_Harga==='Menunggu'||s.Cek_Diskon==='Menunggu'))push('Putuskan margin/diskon SPH','approve',s.ID_SPH,c.Nama+' · '+s.No_SPH);});}
- if(role==='FINANCE'||role==='FINANCE_PROCUREMENT')(S.sph||[]).forEach(s=>{if(s.Cek_Harga==='Antre')push('Isi HPP','approve',s.ID_SPH,(s.klien||'')+' · '+s.No_SPH);});
  if(['PROCUREMENT','FINANCE_PROCUREMENT','MANAJER'].includes(role))(S.pembelian||[]).forEach(b=>{if(b.status==='Barang datang')return;if(b.rab&&b.rab.status!=='ACC'){push('Pembelian menunggu ACC Teknis RAB','buka',b.id,b.klien+' · '+b.no);return;}if(!b.rab)push('RAB belum diunggah ke SO/WO','buka',b.id,b.klien+' · '+b.no);else push('Proses pembelian','buka',b.id,b.klien+' · '+b.no+' · '+b.status);});
  return t;
 }
 function todoCard(){const t=todoList();const grp={};t.forEach(x=>(grp[x.j]=grp[x.j]||[]).push(x));
- return '<div class="card" data-todo><div class="row between mb"><h3 style="margin:0">Perlu Tindakan Saya</h3>'+badge(String(t.length),t.length?'b-o':'b-g')+'</div>'+(t.length?Object.keys(grp).map(k=>'<details open><summary><b>'+e(k)+'</b> ('+grp[k].length+')</summary>'+grp[k].map(x=>'<div class="gate"><span>'+e(x.ket)+'</span>'+(x.k==='approve'||x.k==='rab'?'':btn(x.k==='rabso'?'rabsov':x.k==='buka'?'bopen':'open','Buka',x.id,'sm'))+'</div>').join('')+'</details>').join(''):'<p class="mute">Tidak ada tindakan yang menunggu Anda.</p>')+'</div>';
+ return '<div class="card" data-todo><div class="row between mb"><h3 style="margin:0">Perlu Tindakan Saya</h3>'+badge(String(t.length),t.length?'b-o':'b-g')+'</div>'+(t.length?Object.keys(grp).map(k=>'<details open><summary><b>'+e(k)+'</b> ('+grp[k].length+')</summary>'+grp[k].map(x=>'<div class="gate"><span>'+e(x.ket)+'</span>'+(x.k==='approve'||x.k==='rab'?'':btn(x.k==='hpps'?'hpps':x.k==='rabso'?'rabsov':x.k==='buka'?'bopen':'open',x.k==='hpps'?'Isi HPP':'Buka',x.id,'sm'))+'</div>').join('')+'</details>').join(''):'<p class="mute">Tidak ada tindakan yang menunggu Anda.</p>')+'</div>';
 }
-['today','summary','rab','beli','approve','queue','dp'].forEach(k=>{const f=VIEWS[k];if(typeof f==='function')VIEWS[k]=function(){let h=f.apply(this,arguments);try{h=todoCard()+h;}catch(x){}return h;};});
+['today','summary','rab','beli','approve','checked','dp'].forEach(k=>{const f=VIEWS[k];if(typeof f==='function')VIEWS[k]=function(){let h=f.apply(this,arguments);try{h=todoCard()+h;}catch(x){}return h;};});
 const rabAntreHtml=()=>{const l=S.rabAntre||[];if(!l.length)return '';return '<div class="card"><h3>ACC Teknis RAB SO/WO ('+l.length+')</h3>'+l.map(q=>'<div class="tl"><b>'+e(q.klien)+'</b> <span class="mono">'+e(q.no)+'</span><div class="mute">Diunggah '+e(q.oleh)+' · '+e(wkt(q.pada))+'</div>'+rabTable(q)+'<div class="row mt">'+btn('rabsoacc','ACC RAB',q.id+'|ACC','sm ok')+btn('rabsoacc','Revisi',q.id+'|Revisi','sm bad')+'</div></div>').join('')+'</div>';};
 const vRab128=vRab;vRab=function(){return rabAntreHtml()+vRab128();};VIEWS.rab=function(){let h=vRab();try{h=todoCard()+h;}catch(x){}return h;};
 const bDetail128=bDetail;
